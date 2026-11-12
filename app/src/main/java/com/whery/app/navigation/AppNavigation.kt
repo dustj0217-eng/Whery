@@ -1,22 +1,18 @@
+
 package com.whery.app.navigation
 
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -28,9 +24,9 @@ import com.whery.app.ui.chat.ChatListScreen
 import com.whery.app.ui.chat.ChatRoomScreen
 import com.whery.app.ui.detail.DetailScreen
 import com.whery.app.ui.home.HomeScreen
+import com.whery.app.ui.mypage.MyPageScreen
 import com.whery.app.ui.post.PostScreen
 import com.whery.app.ui.search.SearchScreen
-
 
 @Composable
 fun AppNavigation() {
@@ -40,7 +36,9 @@ fun AppNavigation() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    // 하단 탭 이동
+    val darkColor = Color(0xFF252A35)
+    val grayColor = Color(0xFFADB4BF)
+
     fun navigateToTab(route: String) {
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) {
@@ -51,78 +49,126 @@ fun AppNavigation() {
         }
     }
 
+    // 주요 탭에서만 하단 내비게이션 표시
+    val showBottomBar = currentRoute in listOf(
+        Routes.HOME,
+        Routes.SEARCH,
+        Routes.CHAT_LIST,
+        Routes.MYPAGE
+    )
+
     Scaffold(
+        containerColor = Color.White,
         bottomBar = {
-            NavigationBar {
+            if (showBottomBar) {
+                NavigationBar(
+                    containerColor = Color.White,
+                    tonalElevation = 0.dp
+                ) {
+                    val navColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = darkColor,
+                        selectedTextColor = darkColor,
+                        unselectedIconColor = grayColor,
+                        unselectedTextColor = grayColor,
+                        indicatorColor = Color(0xFFEDF2FC)
+                    )
 
-                // 홈
-                NavigationBarItem(
-                    selected = currentRoute == Routes.HOME,
-                    onClick = { navigateToTab(Routes.HOME) },
-                    icon = {
-                        Icon(
-                            Icons.Default.Home,
-                            contentDescription = "홈"
-                        )
-                    },
-                    label = { Text("홈") }
-                )
+                    // 홈
+                    NavigationBarItem(
+                        selected = currentRoute == Routes.HOME,
+                        onClick = {
+                            navigateToTab(Routes.HOME)
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Home,
+                                contentDescription = "홈"
+                            )
+                        },
+                        label = { Text("홈") },
+                        colors = navColors
+                    )
 
-                // 검색
-                NavigationBarItem(
-                    selected = currentRoute == Routes.SEARCH,
-                    onClick = { navigateToTab(Routes.SEARCH) },
-                    icon = {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = "검색"
-                        )
-                    },
-                    label = { Text("검색") }
-                )
+                    // 검색
+                    NavigationBarItem(
+                        selected = currentRoute == Routes.SEARCH,
+                        onClick = {
+                            navigateToTab(Routes.SEARCH)
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "검색"
+                            )
+                        },
+                        label = { Text("검색") },
+                        colors = navColors
+                    )
 
-                // 글 등록
-                NavigationBarItem(
-                    selected = currentRoute == Routes.POST,
-                    onClick = {
-                        navController.navigate(Routes.post("LOST")) {
-                            launchSingleTop = true
-                        }
-                    },
-                    icon = {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = "글 등록"
-                        )
-                    },
-                    label = { Text("등록") }
-                )
+                    // 등록
+                    NavigationBarItem(
+                        selected = false,
+                        onClick = {
+                            navController.navigate(
+                                Routes.post("LOST")
+                            ) {
+                                launchSingleTop = true
+                            }
+                        },
+                        icon = {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .background(
+                                        darkColor,
+                                        CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "글 등록",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(27.dp)
+                                )
+                            }
+                        },
+                        label = { Text("등록") },
+                        colors = navColors
+                    )
 
-                // 채팅
-                NavigationBarItem(
-                    selected = currentRoute == Routes.CHAT_LIST,
-                    onClick = { navigateToTab(Routes.CHAT_LIST) },
-                    icon = {
-                        Icon(
-                            Icons.Default.Chat,
-                            contentDescription = "채팅"
-                        )
-                    },
-                    label = { Text("채팅") }
-                )
+                    // 채팅
+                    NavigationBarItem(
+                        selected = currentRoute == Routes.CHAT_LIST,
+                        onClick = {
+                            navigateToTab(Routes.CHAT_LIST)
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Chat,
+                                contentDescription = "채팅"
+                            )
+                        },
+                        label = { Text("채팅") },
+                        colors = navColors
+                    )
 
-                // 마이페이지
-                NavigationBarItem(
-                    selected = currentRoute == Routes.MYPAGE,
-                    onClick = { navigateToTab(Routes.MYPAGE) },
-                    icon = {
-                        Icon(
-                            Icons.Default.Person,
-                            contentDescription = "마이페이지"
-                        )
-                    },
-                    label = { Text("마이") }
-                )
+                    // 마이
+                    NavigationBarItem(
+                        selected = currentRoute == Routes.MYPAGE,
+                        onClick = {
+                            navigateToTab(Routes.MYPAGE)
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = "마이"
+                            )
+                        },
+                        label = { Text("마이") },
+                        colors = navColors
+                    )
+                }
             }
         }
     ) { innerPadding ->
@@ -133,16 +179,18 @@ fun AppNavigation() {
             modifier = Modifier.padding(innerPadding)
         ) {
 
-            // =========================
             // 홈 화면
-            // =========================
             composable(Routes.HOME) {
                 HomeScreen(
                     onLostClick = {
-                        navController.navigate(Routes.post("LOST"))
+                        navController.navigate(
+                            Routes.post("LOST")
+                        )
                     },
                     onFoundClick = {
-                        navController.navigate(Routes.post("FOUND"))
+                        navController.navigate(
+                            Routes.post("FOUND")
+                        )
                     },
                     onSearchClick = {
                         navigateToTab(Routes.SEARCH)
@@ -151,14 +199,14 @@ fun AppNavigation() {
                         navigateToTab(Routes.CHAT_LIST)
                     },
                     onPostClick = {
-                        navController.navigate(Routes.post("LOST"))
+                        navController.navigate(
+                            Routes.post("LOST")
+                        )
                     }
                 )
             }
 
-            // =========================
             // 검색 화면
-            // =========================
             composable(Routes.SEARCH) {
                 SearchScreen(
                     onPostClick = { postId ->
@@ -169,9 +217,7 @@ fun AppNavigation() {
                 )
             }
 
-            // =========================
             // 글 등록 화면
-            // =========================
             composable(
                 route = Routes.POST,
                 arguments = listOf(
@@ -197,9 +243,7 @@ fun AppNavigation() {
                 )
             }
 
-            // =========================
             // 게시글 상세 화면
-            // =========================
             composable(
                 route = Routes.DETAIL,
                 arguments = listOf(
@@ -225,9 +269,7 @@ fun AppNavigation() {
                 )
             }
 
-            // =========================
             // 채팅 목록 화면
-            // =========================
             composable(Routes.CHAT_LIST) {
                 ChatListScreen(
                     onChatClick = { chatId ->
@@ -238,9 +280,7 @@ fun AppNavigation() {
                 )
             }
 
-            // =========================
-            // 채팅방 화면
-            // =========================
+            // 개별 채팅 화면
             composable(
                 route = Routes.CHAT_ROOM,
                 arguments = listOf(
@@ -257,15 +297,22 @@ fun AppNavigation() {
                     chatId = chatId,
                     onBack = {
                         navController.popBackStack()
+                    },
+                    onPostClick = { postId ->
+                        navController.navigate(
+                            Routes.detail(postId)
+                        )
                     }
                 )
             }
 
-            // =========================
             // 마이페이지
-            // =========================
             composable(Routes.MYPAGE) {
-                Text("마이페이지 준비 중")
+                MyPageScreen(
+                    onChatClick = {
+                        navigateToTab(Routes.CHAT_LIST)
+                    }
+                )
             }
         }
     }
