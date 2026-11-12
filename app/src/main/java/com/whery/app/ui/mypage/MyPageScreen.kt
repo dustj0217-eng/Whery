@@ -3,9 +3,6 @@ package com.whery.app.ui.mypage
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -23,10 +20,11 @@ import androidx.compose.ui.unit.sp
 fun MyPageScreen(
     onChatClick: () -> Unit = {}
 ) {
-    val darkColor = Color(0xFF252A35)
-    val blueColor = Color(0xFF6688BE)
+    val ink = Color(0xFF252932)
+    val muted = Color(0xFF9299A4)
+    val accent = Color(0xFF477CBD)
 
-    var notificationEnabled by rememberSaveable {
+    var notificationsEnabled by rememberSaveable {
         mutableStateOf(true)
     }
 
@@ -35,68 +33,64 @@ fun MyPageScreen(
             .fillMaxSize()
             .background(Color.White)
             .verticalScroll(rememberScrollState())
-            .padding(22.dp)
     ) {
 
         // 상단 제목
-        Text(
-            text = "마이",
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            color = darkColor
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .padding(horizontal = 20.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                "마이",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = ink
+            )
+        }
 
-        Spacer(modifier = Modifier.height(7.dp))
-
-        Text(
-            text = "내 활동과 계정 정보를 확인하세요.",
-            fontSize = 13.sp,
-            color = Color(0xFF9299A5)
-        )
-
-        Spacer(modifier = Modifier.height(26.dp))
-
-        // 프로필 영역
+        // 프로필
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Color(0xFFF5F8FD),
-                    RoundedCornerShape(20.dp)
-                )
-                .padding(20.dp),
+                .padding(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = 14.dp,
+                    bottom = 24.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             Box(
                 modifier = Modifier
-                    .size(60.dp)
+                    .size(56.dp)
                     .background(
-                        Color(0xFFE1EBFA),
-                        CircleShape
+                        Color(0xFFE7EDF5),
+                        RoundedCornerShape(19.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Default.Person,
                     contentDescription = null,
-                    tint = blueColor,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(30.dp),
+                    tint = Color(0xFF71849D)
                 )
             }
 
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(Modifier.width(14.dp))
 
-            Column {
-
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = "김하늘",
+                    "김하늘",
                     fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = darkColor
+                    fontWeight = FontWeight.SemiBold,
+                    color = ink
                 )
 
-                Spacer(modifier = Modifier.height(7.dp))
+                Spacer(Modifier.height(5.dp))
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically
@@ -104,274 +98,263 @@ fun MyPageScreen(
                     Icon(
                         Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = blueColor,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(14.dp),
+                        tint = accent
                     )
 
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Spacer(Modifier.width(5.dp))
 
                     Text(
-                        text = "재학생 인증 완료",
+                        "재학생 인증 완료",
                         fontSize = 12.sp,
-                        color = blueColor
+                        color = muted
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        HorizontalDivider(
+            color = Color(0xFFF0F1F3),
+            thickness = 0.5.dp
+        )
+
+        Spacer(Modifier.height(26.dp))
 
         // 나의 활동
         Text(
-            text = "나의 활동",
+            "나의 활동",
+            modifier = Modifier.padding(horizontal = 20.dp),
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
-            color = darkColor
+            color = ink
         )
 
-        Spacer(modifier = Modifier.height(15.dp))
+        Spacer(Modifier.height(16.dp))
 
+        // 두 개의 요약 수치만 한 영역으로 묶음
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .background(
+                    Color(0xFFF5F6F8),
+                    RoundedCornerShape(12.dp)
+                )
+                .padding(vertical = 19.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-
-            // 분실물 등록 건수
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(
-                        Color(0xFFEDF3FD),
-                        RoundedCornerShape(17.dp)
-                    )
-                    .padding(18.dp)
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    "분실했어요",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF7288AC)
-                )
-
-                Spacer(modifier = Modifier.height(13.dp))
-
-                Text(
-                    "2건",
-                    fontSize = 24.sp,
+                    "2",
+                    fontSize = 25.sp,
                     fontWeight = FontWeight.Bold,
-                    color = darkColor
+                    color = ink
                 )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
+                Spacer(Modifier.height(5.dp))
                 Text(
-                    "내가 등록한 분실물",
-                    fontSize = 10.sp,
-                    color = Color(0xFF929BAD)
+                    "분실 등록",
+                    fontSize = 12.sp,
+                    color = muted
                 )
             }
 
-            // 습득물 등록 건수
-            Column(
+            Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .background(
-                        Color(0xFFEDF7F2),
-                        RoundedCornerShape(17.dp)
-                    )
-                    .padding(18.dp)
+                    .width(1.dp)
+                    .height(38.dp)
+                    .background(Color(0xFFE0E4E9))
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    "주웠어요",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF729B88)
-                )
-
-                Spacer(modifier = Modifier.height(13.dp))
-
-                Text(
-                    "1건",
-                    fontSize = 24.sp,
+                    "1",
+                    fontSize = 25.sp,
                     fontWeight = FontWeight.Bold,
-                    color = darkColor
+                    color = ink
                 )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
+                Spacer(Modifier.height(5.dp))
                 Text(
-                    "내가 등록한 습득물",
-                    fontSize = 10.sp,
-                    color = Color(0xFF91A99D)
+                    "습득 등록",
+                    fontSize = 12.sp,
+                    color = muted
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(Modifier.height(24.dp))
 
-        // 진행 중인 채팅 바로가기
+        // 진행 중인 채팅
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Color(0xFFF7F8FA),
-                    RoundedCornerShape(16.dp)
-                )
-                .clickable {
-                    onChatClick()
-                }
-                .padding(18.dp),
+                .clickable { onChatClick() }
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             Icon(
                 Icons.Default.Chat,
                 contentDescription = null,
-                tint = Color(0xFF647A9E)
+                modifier = Modifier.size(21.dp),
+                tint = Color(0xFF77818F)
             )
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(Modifier.width(14.dp))
 
             Text(
-                text = "진행 중인 채팅",
+                "진행 중인 채팅",
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = darkColor,
+                color = ink,
                 modifier = Modifier.weight(1f)
             )
 
             Text(
-                text = "4개",
-                fontSize = 13.sp,
-                color = blueColor
+                "4개",
+                fontSize = 12.sp,
+                color = muted
             )
 
-            Spacer(modifier = Modifier.width(7.dp))
+            Spacer(Modifier.width(7.dp))
 
             Icon(
                 Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = Color(0xFFB0B7C1)
+                modifier = Modifier.size(19.dp),
+                tint = Color(0xFFAEB5BE)
             )
         }
 
-        Spacer(modifier = Modifier.height(34.dp))
+        Spacer(Modifier.height(16.dp))
+
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 20.dp),
+            color = Color(0xFFEDEFF2)
+        )
+
+        Spacer(Modifier.height(26.dp))
 
         // 설정
         Text(
-            text = "설정",
+            "설정",
+            modifier = Modifier.padding(horizontal = 20.dp),
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
-            color = darkColor
+            color = ink
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
-        HorizontalDivider(
-            color = Color(0xFFF0F2F5)
-        )
-
-        // 알림 설정
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 17.dp),
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             Icon(
                 Icons.Default.Notifications,
                 contentDescription = null,
-                tint = Color(0xFF747E8F)
+                modifier = Modifier.size(21.dp),
+                tint = Color(0xFF77818F)
             )
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(Modifier.width(14.dp))
 
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = "알림 설정",
+                    "알림 설정",
                     fontSize = 14.sp,
-                    color = darkColor
+                    color = ink
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(Modifier.height(4.dp))
 
                 Text(
-                    text = "채팅 및 분실물 알림",
+                    "채팅 및 분실물 알림",
                     fontSize = 11.sp,
-                    color = Color(0xFF9BA2AE)
+                    color = muted
                 )
             }
 
             Switch(
-                checked = notificationEnabled,
+                checked = notificationsEnabled,
                 onCheckedChange = {
-                    notificationEnabled = it
+                    notificationsEnabled = it
                 },
+                modifier = Modifier.height(32.dp),
                 colors = SwitchDefaults.colors(
-                    checkedTrackColor = blueColor
+                    checkedTrackColor = accent
                 )
             )
         }
 
         HorizontalDivider(
-            color = Color(0xFFF0F2F5)
+            modifier = Modifier.padding(start = 55.dp, end = 20.dp),
+            color = Color(0xFFF0F1F3),
+            thickness = 0.5.dp
         )
 
-        // 재학생 인증 상태
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 19.dp),
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             Icon(
                 Icons.Default.CheckCircle,
                 contentDescription = null,
-                tint = Color(0xFF747E8F)
+                modifier = Modifier.size(21.dp),
+                tint = Color(0xFF77818F)
             )
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(Modifier.width(14.dp))
 
             Text(
-                text = "재학생 인증",
+                "재학생 인증",
+                modifier = Modifier.weight(1f),
                 fontSize = 14.sp,
-                color = darkColor,
-                modifier = Modifier.weight(1f)
+                color = ink
             )
 
             Text(
-                text = "인증 완료",
+                "인증 완료",
                 fontSize = 12.sp,
-                color = blueColor
+                color = accent
             )
         }
 
         HorizontalDivider(
-            color = Color(0xFFF0F2F5)
+            modifier = Modifier.padding(horizontal = 20.dp),
+            color = Color(0xFFF0F1F3),
+            thickness = 0.5.dp
         )
 
-        Spacer(modifier = Modifier.height(34.dp))
+        Spacer(Modifier.height(44.dp))
 
-        // 하단 앱 정보
         Text(
-            text = "어디갔지",
-            fontSize = 13.sp,
+            "어디갔지",
+            modifier = Modifier.padding(horizontal = 20.dp),
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Color(0xFFADB5C1)
+            color = Color(0xFFACB3BC)
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(Modifier.height(6.dp))
 
         Text(
-            text = "잃어버린 물건을 더 쉽게 찾는 방법",
+            "잃어버린 물건을 더 쉽게 찾는 방법",
+            modifier = Modifier.padding(horizontal = 20.dp),
             fontSize = 11.sp,
-            color = Color(0xFFB1B7C1)
+            color = Color(0xFFB0B6BF)
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(Modifier.height(28.dp))
     }
 }
