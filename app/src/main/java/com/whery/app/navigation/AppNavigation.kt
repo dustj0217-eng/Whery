@@ -47,6 +47,8 @@ fun AppNavigation() {
             restoreState = true
         }
     }
+       
+    }
 
     val showBottomBar = currentRoute in listOf(
         Routes.HOME,
@@ -166,32 +168,29 @@ fun AppNavigation() {
             startDestination = Routes.HOME,
             modifier = Modifier.padding(innerPadding)
         ) {
-
-            // 홈
-            composable(Routes.HOME) {
-                HomeScreen(
-                    onLostClick = {
-                        navController.navigate(
-                            Routes.post("LOST")
-                        )
-                    },
-                    onFoundClick = {
-                        navController.navigate(
-                            Routes.post("FOUND")
-                        )
-                    },
-                    onSearchClick = {
-                        navigateToTab(Routes.SEARCH)
-                    },
-                    onChatClick = {
-                        navigateToTab(Routes.CHAT_LIST)
-                    },
-                    onPostClick = {
-                        navController.navigate(
-                            Routes.post("LOST")
-                        )
-                    }
+           composable(Routes.HOME) {
+            HomeScreen(
+                onLostClick = {
+                    navController.navigate(Routes.post("LOST"))
+                },
+                onFoundClick = {
+                    navController.navigate(Routes.post("FOUND"))
+                },
+                onSearchClick = {
+                    navController.navigate(Routes.SEARCH)
+                },
+                onChatClick = {
+                    navController.navigate(Routes.CHAT_LIST)
+                },
+                onPostClick = {
+                    navController.navigate(Routes.post("LOST"))
+                },
+                onDetailClick = { postId ->
+                    navController.navigate(Routes.detail(postId))
+                }
                 )
+           }
+                
             }
 
             // 검색
