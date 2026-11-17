@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,12 +28,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonColors
@@ -58,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.whery.app.ui.theme.WheryTheme
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -467,6 +476,112 @@ fun HomeFilterChip(
             )
         }
 
+    }
+}
+@Composable
+private fun HomeBottomBar(
+    onSearchClick: () -> Unit,
+    onChatClick: () -> Unit,
+    onPostClick: () -> Unit,
+    onMyClick: () -> Unit
+) {
+    Surface(
+        color = Color.White,
+        shadowElevation = 12.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(
+                    horizontal = 12.dp,
+                    vertical = 8.dp
+                ),
+
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HomeBottomItem(
+                label = "홈",
+                icon = Icons.Outlined.Home,
+                selected = true,
+                onClick = {},
+                modifier = Modifier.weight(1f)
+            )
+
+            HomeBottomItem(
+                label = "검색",
+                icon = Icons.Outlined.Search,
+                onClick = onSearchClick,
+                modifier = Modifier.weight(1f)
+            )
+
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                FloatingActionButton(
+                    onClick = onPostClick,
+                    shape = CircleShape,
+                    containerColor = Color.Black,
+                    contentColor = Color.White,
+                    modifier = Modifier.size(54.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = "게시물 등록"
+                    )
+                }
+            }
+
+            HomeBottomItem(
+                label = "채팅",
+                icon = Icons.Outlined.ChatBubbleOutline,
+                onClick = onChatClick,
+                modifier = Modifier.weight(1f)
+            )
+
+            HomeBottomItem(
+                label = "마이",
+                icon = Icons.Outlined.AccountCircle,
+                onClick = onMyClick,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeBottomItem(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false
+) {
+    val color = if (selected) Color.Black else Color.LightGray
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(vertical = 6.dp),
+
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(22.dp)
+        )
+
+        Text(
+            text = label,
+            color = color,
+            fontSize = 10.sp
+        )
     }
 }
 
