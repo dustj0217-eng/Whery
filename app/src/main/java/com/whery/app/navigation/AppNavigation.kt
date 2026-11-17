@@ -41,6 +41,9 @@ fun AppNavigation() {
                 },
                 onPostClick = {
                     navController.navigate(Routes.post("LOST"))
+                },
+                onDetailClick = { postId ->
+                    navController.navigate(Routes.detail(postId))
                 }
             )
         }
