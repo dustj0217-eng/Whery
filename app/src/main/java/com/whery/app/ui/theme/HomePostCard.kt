@@ -22,22 +22,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
+import com.whery.app.HomePost
 import com.whery.app.HomeRepository
+import com.whery.app.PostType
 
 @Composable
 internal fun HomePostCard(
-    post: HomeRepository.HomePost,
+    post: HomePost,
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
 
-    val accentColor = if (post.type == HomeRepository.PostType.LOST) {
+    val accentColor = if (post.type == PostType.LOST) {
         Color.Blue
     } else {
         Color(0xFF329A73)
     }
 
-    val thumbnailColor = if (post.type == HomeRepository.PostType.LOST) {
+    val thumbnailColor = if (post.type == PostType.LOST) {
         Color(0xFFE8EEFF)
     } else {
         Color(0xFFE5F4EC)

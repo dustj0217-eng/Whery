@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,11 +30,13 @@ import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +44,8 @@ import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -53,29 +58,41 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.whery.app.ui.theme.WheryTheme
 import androidx.compose.ui.Alignment
-
-
-class HomeScreen : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            WheryTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) {
-                    HomeScreen()
-                }
-            }
-        }
-    }
-}
+import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.whery.app.ui.theme.HomeFeed
+import com.whery.app.ui.theme.HomePostCard
+import com.whery.app.ui.theme.HomeViewModel
 
 @Composable
 fun HomeScreen(
     onNotificationClick:() -> Unit,
     onSearchClick:() -> Unit,
     onLostClick:() -> Unit,
-    onFindClick:() -> Unit
+    onFindClick:() -> Unit,
+    onDetailClick: ((String) -> Unit)? = null
+
+
 ) {
+    val repository = LocalHomeRepository.current
+
+    val factory = remember(repository) {
+        HomeViewModel.factory(repository)
+    }
+
+    val homeViewModel: HomeViewModel = viewModel(
+        factory = factory
+    )
+
+    val state by homeViewModel.uiState.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember {
+        SnackbarHostState()
+    }
+
+    val scope = rememberCoroutineScope()
+
     Scaffold() {innerpadding ->
         LazyColumn(
             modifier = Modifier
@@ -119,7 +136,132 @@ fun HomeScreen(
                     )
                 }
                 }
+            item(key = "filters") {
+                HomeFilter(
+                    selectedPlace = state.query.place,
+                    selectedCategory = state.query.category,
+                    onPlaceChange = homeViewModel::selectPlace,
+                    onCategoryChange = homeViewModel::selectCategory,
+                    onSearchClick = onSearchClick
+                )
             }
+            item(key = "feed_header") {
+                Column(
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                ) {
+                    Text(
+                        text = "최근 등록",
+                        color = Color.LightGray,
+                        fontSize = 11.sp
+                    )
+
+                    Spacer(Modifier.height(5.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Text(
+                            text = "지금 올라온 분실·습득물",
+                            modifier = Modifier.weight(1f),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        val feed = state.feed
+
+                        if (feed is HomeFeed.Content) {
+                            // 서버 전체 개수가 아니라 현재 불러온 개수
+                            Text(
+                                text = "${feed.posts.size}개",
+                                color = Color.LightGray,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            when (val feed = state.feed) {
+
+                HomeFeed.Loading -> {
+                    item(key = "loading") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(28.dp),
+                                color = Color.Blue
+                            )
+                        }
+                    }
+                }
+
+                is HomeFeed.Error -> {
+                    item(key = "error") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp),
+
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = feed.message,
+                                color = Color.LightGray,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center
+                            )
+
+                            TextButton(
+                                onClick = homeViewModel::retry
+                            ) {
+                                Text(
+                                    text = "다시 시도",
+                                    color = Color.Blue
+                                )
+                            }
+                        }
+                    }
+                }
+
+                is HomeFeed.Content -> {
+                    if (feed.posts.isEmpty()) {
+                        item(key = "empty") {
+                            Text(
+                                text = "조건에 맞는 게시물이 아직 없어요.",
+                                modifier = Modifier.padding(
+                                    horizontal = 24.dp,
+                                    vertical = 20.dp
+                                ),
+                                color = Color.LightGray,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+
+                    items(
+                        items = feed.posts,
+                        key = { post -> "post:${post.id}" },
+                        contentType = { "post" }
+                    ) { post ->
+
+                        HomePostCard(
+                            post = post,
+                            onClick = {
+                                onDetailClick?.invoke(post.id)
+                            }
+                        )
+                    }
+                }
+            }
+
+
+
+        }
         }
 
     }
@@ -233,11 +375,10 @@ fun HomeActionCard(
 
 @Composable
 fun HomeFilter(
-    onClick: () -> Unit,
-    selectedPlace: HomeRepository.PlaceScope,
-    selectedCategory: HomeRepository.ItemCategory
-    onPlaceChange: (HomeRepository.PlaceScope) -> Unit,
-    onCategoryChange: (HomeRepository.ItemCategory) -> Unit,
+    selectedPlace: PlaceScope,
+    selectedCategory: ItemCategory,
+    onPlaceChange: (PlaceScope) -> Unit,
+    onCategoryChange: (ItemCategory) -> Unit,
     onSearchClick: () -> Unit
 ) {
     Column(
@@ -270,7 +411,7 @@ fun HomeFilter(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(
-                items = HomeRepository.PlaceScope.entries,
+                items = PlaceScope.entries,
                 key = { it.name }
             ) { place ->
                 HomeFilterChip(
@@ -285,7 +426,7 @@ fun HomeFilter(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(
-                items = HomeRepository.ItemCategory.entries,
+                items = ItemCategory.entries,
                 key = { it.name }
             ) { category ->
                 HomeFilterChip(
