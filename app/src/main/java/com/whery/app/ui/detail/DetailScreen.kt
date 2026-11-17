@@ -1,4 +1,3 @@
-
 package com.whery.app.ui.detail
 
 import androidx.compose.foundation.layout.*

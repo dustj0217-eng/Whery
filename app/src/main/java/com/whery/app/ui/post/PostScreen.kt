@@ -1,11 +1,35 @@
 
 package com.whery.app.ui.post
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.net.Uri
+import android.widget.ImageView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import java.util.Calendar
+import java.util.Locale
 
 @Composable
 fun PostScreen(
@@ -13,26 +37,856 @@ fun PostScreen(
     onClose: () -> Unit,
     onSubmit: () -> Unit
 ) {
+    val context = LocalContext.current
+    val ink = Color(0xFF252932)
+    val muted = Color(0xFF9299A4)
+    val blue = Color(0xFF477CBD)
+    val green = Color(0xFF4B9274)
+    val fieldColor = Color(0xFFF5F6F8)
+
+    var selectedType by rememberSaveable(type) {
+        mutableStateOf(if (type == "FOUND") "FOUND" else "LOST")
+    }
+    val isFound = selectedType == "FOUND"
+
+    var category by rememberSaveable { mutableStateOf("") }
+    var customCategory by rememberSaveable { mutableStateOf("") }
+    var title by rememberSaveable { mutableStateOf("") }
+    var date by rememberSaveable { mutableStateOf("") }
+    var time by rememberSaveable { mutableStateOf("") }
+
+    var locationType by rememberSaveable { mutableStateOf("SCHOOL") }
+    var building by rememberSaveable { mutableStateOf("") }
+    var customBuilding by rememberSaveable { mutableStateOf("") }
+    var outsideLocation by rememberSaveable { mutableStateOf("") }
+    var detailLocation by rememberSaveable { mutableStateOf("") }
+
+    var description by rememberSaveable { mutableStateOf("") }
+    var tagInput by rememberSaveable { mutableStateOf("") }
+    val tags = remember { mutableStateListOf<String>() }
+
+    var storageType by rememberSaveable { mutableStateOf("") }
+    var storageLocation by rememberSaveable { mutableStateOf("") }
+
+    val photos = remember { mutableStateListOf<Uri>() }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        val newPhotos = uris.filterNot { it in photos }
+        photos.addAll(newPhotos.take(3 - photos.size))
+    }
+
+    val categories = listOf(
+        "이어폰", "카드", "학생증", "지갑",
+        "우산", "열쇠", "전자기기", "가방", "기타"
+    )
+
+    val buildings = listOf(
+        "명신관", "순헌관", "학생회관",
+        "도서관", "프라임관", "기타"
+    )
+
+    val actualCategory = if (category == "기타") {
+        customCategory.trim()
+    } else {
+        category
+    }
+
+    val locationValid = if (locationType == "SCHOOL") {
+        building.isNotBlank() &&
+                (building != "기타" || customBuilding.isNotBlank())
+    } else {
+        outsideLocation.isNotBlank()
+    }
+
+    val storageValid = !isFound || (
+            storageType.isNotBlank() &&
+                    (storageType == "KEEP" || storageLocation.isNotBlank())
+            )
+
+    val canSubmit = actualCategory.isNotBlank() &&
+            title.isNotBlank() &&
+            date.isNotBlank() &&
+            time.isNotBlank() &&
+            locationValid &&
+            description.isNotBlank() &&
+            storageValid
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .background(Color.White)
+            .imePadding()
     ) {
-        Text(
-            if (type == "LOST") "분실물 등록"
-            else "습득물 등록",
-            style = MaterialTheme.typography.headlineMedium
+
+        // 상단
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(start = 8.dp, end = 20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onClose) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "닫기",
+                    tint = ink
+                )
+            }
+
+            Spacer(Modifier.width(6.dp))
+
+            Text(
+                if (isFound) "습득물 등록" else "분실물 등록",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = ink
+            )
+        }
+
+        HorizontalDivider(
+            color = Color(0xFFEDEFF2),
+            thickness = 0.5.dp
         )
 
-        Button(onClick = onClose) {
-            Text("X 닫기")
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+        ) {
+
+            Spacer(Modifier.height(22.dp))
+
+            // 등록 유형
+            Text(
+                "등록 유형",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = ink
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(fieldColor, RoundedCornerShape(10.dp))
+                    .padding(4.dp)
+            ) {
+                listOf(
+                    "LOST" to "분실했어요",
+                    "FOUND" to "주웠어요"
+                ).forEach { option ->
+                    val selected = selectedType == option.first
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                if (selected) Color.White
+                                else Color.Transparent
+                            )
+                            .clickable { selectedType = option.first }
+                            .padding(vertical = 11.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            option.second,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) {
+                                FontWeight.SemiBold
+                            } else {
+                                FontWeight.Normal
+                            },
+                            color = if (selected) ink else muted
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(28.dp))
+
+            // 물품 정보
+            Text(
+                "물품 정보",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = ink
+            )
+
+            Spacer(Modifier.height(18.dp))
+
+            Text(
+                "물품 종류",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = ink
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            // 카테고리 버튼
+            listOf(
+                categories.take(5),
+                categories.drop(5)
+            ).forEach { rowItems ->
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    rowItems.forEach { item ->
+                        PostChoice(
+                            text = item,
+                            selected = category == item,
+                            onClick = { category = item }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+            }
+
+            if (category == "기타") {
+                Spacer(Modifier.height(4.dp))
+                PostInput(
+                    value = customCategory,
+                    onValueChange = { customCategory = it },
+                    placeholder = "물품 종류를 입력해 주세요"
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            Text(
+                "제목",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = ink
+            )
+
+            Spacer(Modifier.height(9.dp))
+
+            PostInput(
+                value = title,
+                onValueChange = { title = it },
+                placeholder = if (isFound) {
+                    "예: 에어팟을 주웠어요"
+                } else {
+                    "예: 에어팟 프로를 찾습니다"
+                }
+            )
+
+            Spacer(Modifier.height(28.dp))
+
+            HorizontalDivider(color = Color(0xFFF0F1F3))
+
+            Spacer(Modifier.height(26.dp))
+
+            // 날짜 및 시간
+            Text(
+                if (isFound) "습득 날짜와 시간" else "분실 날짜와 시간",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = ink
+            )
+
+            Spacer(Modifier.height(14.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(fieldColor)
+                        .clickable {
+                            val calendar = Calendar.getInstance()
+
+                            DatePickerDialog(
+                                context,
+                                { _, year, month, day ->
+                                    date = String.format(
+                                        Locale.KOREA,
+                                        "%04d-%02d-%02d",
+                                        year, month + 1, day
+                                    )
+                                },
+                                calendar.get(Calendar.YEAR),
+                                calendar.get(Calendar.MONTH),
+                                calendar.get(Calendar.DAY_OF_MONTH)
+                            ).apply {
+                                datePicker.maxDate = System.currentTimeMillis()
+                            }.show()
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        date.ifEmpty { "날짜 선택" },
+                        fontSize = 13.sp,
+                        color = if (date.isEmpty()) muted else ink
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(fieldColor)
+                        .clickable {
+                            val calendar = Calendar.getInstance()
+
+                            TimePickerDialog(
+                                context,
+                                { _, hour, minute ->
+                                    time = String.format(
+                                        Locale.KOREA,
+                                        "%02d:%02d",
+                                        hour, minute
+                                    )
+                                },
+                                calendar.get(Calendar.HOUR_OF_DAY),
+                                calendar.get(Calendar.MINUTE),
+                                true
+                            ).show()
+                        }
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        time.ifEmpty { "시간 선택" },
+                        fontSize = 13.sp,
+                        color = if (time.isEmpty()) muted else ink
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(28.dp))
+
+            HorizontalDivider(color = Color(0xFFF0F1F3))
+
+            Spacer(Modifier.height(26.dp))
+
+            // 장소
+            Text(
+                if (isFound) "습득 장소" else "분실 장소",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = ink
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PostChoice(
+                    "학교 안",
+                    locationType == "SCHOOL",
+                    { locationType = "SCHOOL" }
+                )
+                PostChoice(
+                    "학교 밖",
+                    locationType == "OUTSIDE",
+                    { locationType = "OUTSIDE" }
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            if (locationType == "SCHOOL") {
+                Row(
+                    modifier = Modifier.horizontalScroll(
+                        rememberScrollState()
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    buildings.forEach { item ->
+                        PostChoice(
+                            item,
+                            building == item,
+                            { building = item }
+                        )
+                    }
+                }
+
+                if (building == "기타") {
+                    Spacer(Modifier.height(10.dp))
+                    PostInput(
+                        customBuilding,
+                        { customBuilding = it },
+                        "건물 또는 장소 이름"
+                    )
+                }
+            } else {
+                PostInput(
+                    outsideLocation,
+                    { outsideLocation = it },
+                    "예: 학교 정문 앞 카페"
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Text(
+                "상세 위치 (선택)",
+                fontSize = 13.sp,
+                color = ink
+            )
+
+            Spacer(Modifier.height(9.dp))
+
+            PostInput(
+                detailLocation,
+                { detailLocation = it },
+                "예: 1층 카페 앞 테이블"
+            )
+
+            Spacer(Modifier.height(28.dp))
+
+            HorizontalDivider(color = Color(0xFFF0F1F3))
+
+            Spacer(Modifier.height(26.dp))
+
+            // 상세 특징
+            Text(
+                "물건의 특징",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = ink
+            )
+
+            Spacer(Modifier.height(7.dp))
+
+            Text(
+                if (isFound) {
+                    "소유자 확인에 필요한 정보는 일부 공개하지 마세요."
+                } else {
+                    "색상, 키링, 흠집 등 구별되는 특징을 적어주세요."
+                },
+                fontSize = 12.sp,
+                color = muted,
+                lineHeight = 18.sp
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            PostInput(
+                description,
+                { description = it },
+                "물건의 특징을 입력해 주세요",
+                lines = 4
+            )
+
+            Spacer(Modifier.height(18.dp))
+
+            Text(
+                "특징 태그 (선택)",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = ink
+            )
+
+            Spacer(Modifier.height(9.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PostInput(
+                    value = tagInput,
+                    onValueChange = { tagInput = it },
+                    placeholder = "예: 파란색 키링",
+                    modifier = Modifier.weight(1f)
+                )
+
+                Spacer(Modifier.width(8.dp))
+
+                IconButton(
+                    onClick = {
+                        val tag = tagInput.trim().removePrefix("#")
+                        if (tag.isNotEmpty() && tag !in tags && tags.size < 5) {
+                            tags.add(tag)
+                        }
+                        tagInput = ""
+                    },
+                    enabled = tagInput.isNotBlank() && tags.size < 5,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(
+                            fieldColor,
+                            RoundedCornerShape(10.dp)
+                        )
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = "태그 추가",
+                        tint = if (tagInput.isNotBlank()) blue else muted
+                    )
+                }
+            }
+
+            if (tags.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.horizontalScroll(
+                        rememberScrollState()
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    tags.toList().forEach { tag ->
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFFEDF2F9))
+                                .clickable { tags.remove(tag) }
+                                .padding(
+                                    horizontal = 10.dp,
+                                    vertical = 7.dp
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "#$tag",
+                                color = blue,
+                                fontSize = 12.sp
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "태그 삭제",
+                                tint = blue,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(28.dp))
+
+            HorizontalDivider(color = Color(0xFFF0F1F3))
+
+            Spacer(Modifier.height(26.dp))
+
+            // 사진
+            Text(
+                "사진 첨부",
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = ink
+            )
+
+            Spacer(Modifier.height(6.dp))
+
+            Text(
+                "최대 3장까지 첨부할 수 있습니다.",
+                fontSize = 12.sp,
+                color = muted
+            )
+
+            if (isFound) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "학생증, 카드 등의 개인정보는 반드시 가리고 촬영해 주세요.",
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = green
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (photos.size < 3) {
+                    Column(
+                        modifier = Modifier
+                            .size(82.dp)
+                            .border(
+                                1.dp,
+                                Color(0xFFE1E5EB),
+                                RoundedCornerShape(10.dp)
+                            )
+                            .clickable {
+                                photoPicker.launch("image/*")
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = "사진 선택",
+                            tint = muted
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "${photos.size}/3",
+                            fontSize = 11.sp,
+                            color = muted
+                        )
+                    }
+                }
+
+                photos.toList().forEach { uri ->
+                    Box(
+                        modifier = Modifier.size(82.dp)
+                    ) {
+                        AndroidView(
+                            factory = { viewContext ->
+                                ImageView(viewContext).apply {
+                                    scaleType =
+                                        ImageView.ScaleType.CENTER_CROP
+                                }
+                            },
+                            update = { it.setImageURI(uri) },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(10.dp))
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(3.dp)
+                                .size(22.dp)
+                                .background(
+                                    Color(0xCC252932),
+                                    RoundedCornerShape(11.dp)
+                                )
+                                .clickable { photos.remove(uri) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "사진 삭제",
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 습득물 추가 입력
+            if (isFound) {
+                Spacer(Modifier.height(28.dp))
+
+                HorizontalDivider(color = Color(0xFFF0F1F3))
+
+                Spacer(Modifier.height(26.dp))
+
+                Text(
+                    "현재 보관 상태",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ink
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                listOf(
+                    "LEFT" to "그 자리에 그냥 뒀어요",
+                    "KEEP" to "제가 보관하고 있어요",
+                    "SCHOOL" to "학교 시설에 맡겼어요",
+                    "POLICE" to "경찰서·지구대 등에 맡겼어요"
+                ).forEach { option ->
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                storageType = option.first
+                            }
+                            .heightIn(min = 50.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = storageType == option.first,
+                            onClick = {
+                                storageType = option.first
+                            },
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = blue
+                            )
+                        )
+
+                        Spacer(Modifier.width(5.dp))
+
+                        Text(
+                            option.second,
+                            fontSize = 13.sp,
+                            color = ink
+                        )
+                    }
+                }
+
+                if (storageType.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+
+                    Text(
+                        if (storageType == "KEEP") {
+                            "보관 관련 안내 (선택)"
+                        } else {
+                            "정확한 보관 장소"
+                        },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = ink
+                    )
+
+                    Spacer(Modifier.height(9.dp))
+
+                    PostInput(
+                        storageLocation,
+                        { storageLocation = it },
+                        when (storageType) {
+                            "LEFT" -> "예: 카페 테이블 위"
+                            "KEEP" -> "예: 채팅으로 전달 장소를 정할게요"
+                            "SCHOOL" -> "예: 학생지원센터 분실물 보관함"
+                            else -> "예: 학교 근처 지구대"
+                        },
+                        lines = 2
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                Text(
+                    "반환 전에는 소유자만 아는 물건의 특징을 확인해 주세요.",
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = muted
+                )
+            }
+
+            Spacer(Modifier.height(28.dp))
         }
 
-        Text("등록 유형: $type")
+        // 하단 등록 버튼
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = Color(0xFFEDEFF2)
+        )
 
-        Button(onClick = onSubmit) {
-            Text("게시글 등록하기 (테스트)")
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White)
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+        ) {
+            Button(
+                onClick = onSubmit,
+                enabled = canSubmit,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(11.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ink,
+                    disabledContainerColor = Color(0xFFE8EAEE),
+                    disabledContentColor = Color(0xFFA6ACB6)
+                )
+            ) {
+                Text(
+                    if (isFound) "습득물 등록하기" else "분실물 등록하기",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
+    }
+}
+
+// 이 파일 안에서만 사용하는 간단한 입력창
+@Composable
+private fun PostInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    lines: Int = 1,
+    modifier: Modifier = Modifier
+) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(
+                minHeight = if (lines == 1) 50.dp else 105.dp
+            )
+            .background(
+                Color(0xFFF5F6F8),
+                RoundedCornerShape(10.dp)
+            )
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        textStyle = TextStyle(
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            color = Color(0xFF252932)
+        ),
+        singleLine = lines == 1,
+        minLines = lines,
+        maxLines = if (lines == 1) 1 else 6,
+        decorationBox = { innerTextField ->
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        placeholder,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp,
+                        color = Color(0xFF9DA4AE)
+                    )
+                }
+                innerTextField()
+            }
+        }
+    )
+}
+
+// 이 파일 안에서만 사용하는 작은 선택 버튼
+@Composable
+private fun PostChoice(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(
+                if (selected) Color(0xFF252932)
+                else Color(0xFFF4F5F7)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text,
+            fontSize = 12.sp,
+            fontWeight = if (selected) {
+                FontWeight.SemiBold
+            } else {
+                FontWeight.Normal
+            },
+            color = if (selected) Color.White
+            else Color(0xFF616B78)
+        )
     }
 }

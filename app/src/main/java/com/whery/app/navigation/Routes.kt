@@ -7,6 +7,7 @@ object Routes {
     const val DETAIL = "detail/{postId}"
     const val CHAT_LIST = "chatList"
     const val CHAT_ROOM = "chat/{chatId}"
+    const val MYPAGE = "mypage"
 
     fun post(type: String) = "post/$type"
     fun detail(postId: String) = "detail/$postId"

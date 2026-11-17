@@ -1,4 +1,3 @@
-
 package com.whery.app.ui.search
 
 import androidx.compose.foundation.layout.*
