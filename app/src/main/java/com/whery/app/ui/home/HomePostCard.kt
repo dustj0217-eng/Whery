@@ -1,4 +1,4 @@
-package com.whery.app.ui.theme
+package com.whery.app.ui.home
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
@@ -22,9 +22,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
-import com.whery.app.HomePost
-import com.whery.app.HomeRepository
-import com.whery.app.PostType
 
 @Composable
 internal fun HomePostCard(

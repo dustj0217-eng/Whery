@@ -47,8 +47,7 @@ fun AppNavigation() {
             restoreState = true
         }
     }
-       
-    }
+
 
     val showBottomBar = currentRoute in listOf(
         Routes.HOME,
@@ -173,7 +172,7 @@ fun AppNavigation() {
                 onLostClick = {
                     navController.navigate(Routes.post("LOST"))
                 },
-                onFoundClick = {
+                onFindClick = {
                     navController.navigate(Routes.post("FOUND"))
                 },
                 onSearchClick = {
