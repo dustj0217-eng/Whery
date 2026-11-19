@@ -167,29 +167,24 @@ fun AppNavigation() {
             startDestination = Routes.HOME,
             modifier = Modifier.padding(innerPadding)
         ) {
-           composable(Routes.HOME) {
-            HomeScreen(
-                onLostClick = {
-                    navController.navigate(Routes.post("LOST"))
-                },
-                onFindClick = {
-                    navController.navigate(Routes.post("FOUND"))
-                },
-                onSearchClick = {
-                    navController.navigate(Routes.SEARCH)
-                },
-                onChatClick = {
-                    navController.navigate(Routes.CHAT_LIST)
-                },
-                onPostClick = {
-                    navController.navigate(Routes.post("LOST"))
-                },
-                onDetailClick = { postId ->
-                    navController.navigate(Routes.detail(postId))
-                }
+            composable(Routes.HOME) {
+                HomeScreen(
+                    onLostClick = {
+                        navController.navigate(Routes.post("LOST"))
+                    },
+                    onFindClick = {
+                        navController.navigate(Routes.post("FOUND"))
+                    },
+                    onSearchClick = {
+                        navController.navigate(Routes.SEARCH)
+                    },
+                    onNotificationClick = {
+                        // TODO: 알림 화면 경로가 추가되면 연결
+                    },
+                    onDetailClick = { postId ->
+                        navController.navigate(Routes.detail(postId))
+                    }
                 )
-           }
-                
             }
 
             // 검색
