@@ -41,7 +41,6 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-compose:3.6.3")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.6.3")
     implementation(libs.androidx.compose.foundation.layout)
-    implementation(libs.androidx.compose.material3)
     implementation(platform(libs.androidx.compose.bom))
     implementation("androidx.compose.runtime:runtime")
     implementation(libs.androidx.activity.compose)
