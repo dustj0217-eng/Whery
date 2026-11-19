@@ -63,8 +63,6 @@ fun SearchScreen(
 
     val focusManager = LocalFocusManager.current
 
-    // 検索条件が変わったら呼び出し元へ通知
-    // 入力文字の保存は即時、サーバーへの検索間隔の調整はViewModel側で行う
     LaunchedEffect(keyword, place, category, sort) {
         onQueryChange(
             SearchQuery(
