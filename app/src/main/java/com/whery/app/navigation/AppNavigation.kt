@@ -200,6 +200,7 @@ fun AppNavigation() {
         ) {
             composable(Routes.HOME) {
                 HomeScreen(
+                    postViewModel = postViewModel,
                     onLostClick = {
                         navController.navigate(Routes.post("LOST"))
                     },
