@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -147,5 +148,17 @@ class FakeWheryRepository : WheryRepository {
             if (room.post.id == postId) room.copy(post = room.post.copy(status = PostStatus.COMPLETED))
             else room
         }
+    }
+    override suspend fun createPost(post: Post): String {
+        throw UnsupportedOperationException(
+            "Firebase 연결이 필요합니다."
+        )
+    }
+
+    override fun observePosts(): Flow<List<Post>> =
+        flowOf(emptyList())
+
+    override suspend fun getPost(postId: String): Post? {
+        return null
     }
 }

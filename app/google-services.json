@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "379629135796",
+    "project_id": "whery-park",
+    "storage_bucket": "whery-park.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:379629135796:android:703e66846c1e25c3ca34e1",
+        "android_client_info": {
+          "package_name": "com.whery.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB--iD_iV1x4P9WwNbD097doZwpy99vcvU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
