@@ -34,11 +34,17 @@ import com.whery.app.ui.chat.ChatListScreen
 import com.whery.app.ui.chat.ChatRoomScreen
 import com.whery.app.ui.mypage.MyPageScreen
 import com.whery.app.ui.post.PostViewModel
+import android.app.Application
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun AppNavigation() {
 
     val navController = rememberNavController()
+
+    val application =
+        LocalContext.current.applicationContext as Application
+
     // Firebase Repository 생성
     val firebaseRepository = remember {
         FirebaseWheryRepository(
@@ -51,7 +57,8 @@ fun AppNavigation() {
         factory = viewModelFactory {
             initializer {
                 PostViewModel(
-                    repository = firebaseRepository
+                    repository = firebaseRepository,
+                    application = application
                 )
             }
         }
@@ -214,6 +221,7 @@ fun AppNavigation() {
             // 검색
             composable(Routes.SEARCH) {
                 SearchScreen(
+                    postViewModel = postViewModel,
                     onPostClick = { postId ->
                         navController.navigate(
                             Routes.detail(postId)

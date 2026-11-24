@@ -1,5 +1,6 @@
 package com.whery.app.ui.search
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Search
@@ -32,8 +34,8 @@ import com.whery.app.ui.home.PlaceScope
 import com.whery.app.ui.post.PostViewModel
 
 private val SearchInk = Color(0xFF17191D)
-private val SearchGray = Color(0xFF8B929E)
-private val SearchSurface = Color(0xFFF5F6F8)
+private val SearchGray = Color(0xFF707680)
+private val SearchLine = Color(0xFFE1E4E9)
 
 enum class SearchSort(val label: String) {
     LATEST("최신순"),
@@ -119,17 +121,17 @@ fun SearchScreen(
             .fillMaxSize()
             .background(Color.White),
         contentPadding = PaddingValues(
-            top = 24.dp,
+            top = 16.dp,
             bottom = 24.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item(key = "title") {
             Text(
                 text = "검색",
-                modifier = Modifier.padding(horizontal = 24.dp),
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 20.dp),
+                fontSize = 24.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = SearchInk
             )
         }
@@ -139,13 +141,13 @@ fun SearchScreen(
                 keyword = keyword,
                 onKeywordChange = { keyword = it },
                 onSearch = { focusManager.clearFocus() },
-                modifier = Modifier.padding(horizontal = 24.dp)
+                modifier = Modifier.padding(horizontal = 20.dp)
             )
         }
 
         item(key = "places") {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 24.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(
@@ -163,7 +165,7 @@ fun SearchScreen(
 
         item(key = "categories") {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 24.dp),
+                contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(
@@ -180,10 +182,11 @@ fun SearchScreen(
         }
 
         item(key = "result_header") {
+            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Color(0xFFECEEF1))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -195,7 +198,7 @@ fun SearchScreen(
                     },
                     color = Color(0xFF666E7A),
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Normal
                 )
 
                 SearchSortMenu(
@@ -216,6 +219,7 @@ fun SearchScreen(
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(28.dp),
+                            strokeWidth = 2.dp,
                             color = SearchInk
                         )
                     }
@@ -231,7 +235,7 @@ fun SearchScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = errorMessage ?: "게시물 조회에 실패했씁니다.",
+                            text = errorMessage ?: "게시물 조회에 실패했습니다.",
                             color = SearchGray
                         )
 
@@ -249,7 +253,7 @@ fun SearchScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
-                                horizontal = 24.dp,
+                                horizontal = 20.dp,
                                 vertical = 48.dp
                             ),
                         color = SearchGray,
@@ -265,7 +269,7 @@ fun SearchScreen(
                     key = { "post:${it.id}" }
                 ) { post ->
                     Box(
-                        modifier = Modifier.padding(horizontal = 24.dp)
+                        modifier = Modifier.padding(horizontal = 20.dp)
                     ) {
                         HomePostCard(
                             post = post,
@@ -304,7 +308,15 @@ private fun SearchInput(
             )
         },
         singleLine = true,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(8.dp),
+        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+        trailingIcon = {
+            if (keyword.isNotEmpty()) {
+                IconButton(onClick = { onKeywordChange("") }) {
+                    Icon(Icons.Outlined.Close, contentDescription = "검색어 지우기", tint = SearchGray)
+                }
+            }
+        },
         keyboardOptions = KeyboardOptions(
             imeAction = ImeAction.Search
         ),
@@ -312,10 +324,10 @@ private fun SearchInput(
             onSearch = { onSearch() }
         ),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = SearchSurface,
-            unfocusedContainerColor = SearchSurface,
-            focusedBorderColor = Color.Transparent,
-            unfocusedBorderColor = Color.Transparent,
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color.White,
+            focusedBorderColor = SearchInk,
+            unfocusedBorderColor = SearchLine,
             focusedTextColor = SearchInk,
             unfocusedTextColor = SearchInk,
             cursorColor = SearchInk
@@ -330,24 +342,24 @@ private fun SearchChip(
     onClick: () -> Unit
 ) {
     Surface(
+        selected = selected,
         onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = if (selected) SearchInk else SearchSurface,
-        contentColor = if (selected) {
-            Color.White
-        } else {
-            Color(0xFF69717D)
-        }
+        shape = RoundedCornerShape(6.dp),
+        color = if (selected) SearchInk else Color.White,
+        border = BorderStroke(1.dp, if (selected) SearchInk else SearchLine),
+        contentColor = if (selected) Color.White else SearchGray
     ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(
-                horizontal = 16.dp,
-                vertical = 11.dp
-            ),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold
-        )
+        Box(
+            modifier = Modifier.heightIn(min = 36.dp).padding(horizontal = 12.dp, vertical = 7.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
+            )
+        }
     }
 }
 

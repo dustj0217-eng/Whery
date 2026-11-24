@@ -1,4 +1,3 @@
-
 package com.whery.app.ui.chat
 
 import android.net.Uri
@@ -11,6 +10,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -19,7 +23,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,10 +51,10 @@ fun ChatRoomScreen(
     onBack: () -> Unit,
     onPostClick: (String) -> Unit = {}
 ) {
-    val ink = Color(0xFF252932)
-    val muted = Color(0xFF8F97A3)
-    val background = Color(0xFFF0F3F7)
-    val myBubble = Color(0xFFDDEBFF)
+    val ink = Color(0xFF17191D)
+    val muted = Color(0xFF707680)
+    val background = Color(0xFFFFFFFF)
+    val myBubble = Color(0xFFE7EDFC)
 
     val room = when (chatId) {
         "test-chat-2" -> RoomInfo(
@@ -104,11 +107,10 @@ fun ChatRoomScreen(
     }
 
     val listState = rememberLazyListState()
-    val focusManager = LocalFocusManager.current
 
     LaunchedEffect(chatId, messages.size) {
         if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.lastIndex)
+            listState.scrollToItem(messages.size)
         }
     }
 
@@ -145,7 +147,7 @@ fun ChatRoomScreen(
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    Icons.Default.ArrowBack,
+                    Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "뒤로 가기",
                     tint = ink
                 )
@@ -156,15 +158,16 @@ fun ChatRoomScreen(
             Column(Modifier.weight(1f)) {
                 Text(
                     room.name,
-                    fontSize = 17.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = ink
                 )
-                Text(
-                    "재학생 인증",
-                    fontSize = 11.sp,
-                    color = muted
-                )
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Default.CheckCircle, contentDescription = null,
+                        tint = Color(0xFF3865FF), modifier = Modifier.size(12.dp))
+                    Text("재학생 인증", fontSize = 11.sp, color = muted)
+                }
             }
 
             Box {
@@ -191,237 +194,179 @@ fun ChatRoomScreen(
             }
         }
 
-        // 연결된 게시글: 카드 대신 간결한 정보 행
+        HorizontalDivider(color = Color(0xFFECEEF1))
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.White)
+            modifier = Modifier.fillMaxWidth().background(Color.White)
                 .clickable { onPostClick(room.postId) }
-                .padding(
-                    start = 20.dp,
-                    end = 16.dp,
-                    top = 10.dp,
-                    bottom = 12.dp
-                ),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .background(
-                        Color(0xFFF0F2F5),
-                        RoundedCornerShape(8.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Default.Inventory2,
-                    contentDescription = null,
-                    tint = Color(0xFF798696),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
+            Icon(Icons.Default.Inventory2, contentDescription = null,
+                tint = muted, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
-
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "${room.type} · ${room.item}",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = ink,
-                    maxLines = 1
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    room.location,
-                    fontSize = 12.sp,
-                    color = muted,
-                    maxLines = 1
-                )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(room.type, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                        color = if (room.type == "분실") Color(0xFF3865FF) else Color(0xFF198D68))
+                    Spacer(Modifier.width(8.dp))
+                    Text(room.item, modifier = Modifier.weight(1f), fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium, color = ink,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(room.location, fontSize = 12.sp, color = muted,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-
-            Icon(
-                Icons.Default.ChevronRight,
-                contentDescription = "게시글 보기",
-                tint = Color(0xFFA5ADB8),
-                modifier = Modifier.size(20.dp)
-            )
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Default.ChevronRight, contentDescription = "게시글 보기",
+                tint = muted, modifier = Modifier.size(18.dp))
         }
-
-        HorizontalDivider(
-            thickness = 0.5.dp,
-            color = Color(0xFFE7EAF0)
-        )
+        HorizontalDivider(color = Color(0xFFECEEF1))
 
         // 대화 목록
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(
-                start = 14.dp,
-                end = 14.dp,
-                top = 18.dp,
-                bottom = 20.dp
-            )
-        ) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    HorizontalDivider(
-                        modifier = Modifier.weight(1f),
-                        color = Color(0xFFDDE2E9)
-                    )
-                    Text(
-                        "오늘",
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        fontSize = 11.sp,
-                        color = muted
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.weight(1f),
-                        color = Color(0xFFDDE2E9)
-                    )
-                }
-            }
-
-            itemsIndexed(
-                items = messages,
-                key = { _, message -> message.id }
-            ) { index, chat ->
-                val grouped =
-                    index > 0 && messages[index - 1].mine == chat.mine
-
-                Spacer(
-                    Modifier.height(
-                        if (grouped) 4.dp else 12.dp
-                    )
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val bubbleMaxWidth = (maxWidth * 0.65f).coerceAtMost(420.dp)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 14.dp,
+                    end = 14.dp,
+                    top = 18.dp,
+                    bottom = 20.dp
                 )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = if (chat.mine) {
-                        Arrangement.End
-                    } else {
-                        Arrangement.Start
+            ) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.Center) {
+                        Text("오늘", fontSize = 12.sp, color = muted)
                     }
-                ) {
-                    if (!chat.mine) {
-                        if (!grouped) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .background(
-                                        Color(0xFFDCE4ED),
-                                        RoundedCornerShape(12.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    room.name.take(1),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color(0xFF526779)
-                                )
-                            }
+                }
+
+                itemsIndexed(
+                    items = messages,
+                    key = { _, message -> message.id }
+                ) { index, chat ->
+                    val grouped =
+                        index > 0 && messages[index - 1].mine == chat.mine
+
+                    Spacer(
+                        Modifier.height(
+                            if (grouped) 4.dp else 12.dp
+                        )
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = if (chat.mine) {
+                            Arrangement.End
                         } else {
-                            Spacer(Modifier.width(34.dp))
+                            Arrangement.Start
                         }
-
-                        Spacer(Modifier.width(8.dp))
-                    }
-
-                    Column {
-                        if (!chat.mine && !grouped) {
-                            Text(
-                                room.name,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = ink,
-                                modifier = Modifier.padding(bottom = 5.dp)
-                            )
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            if (chat.mine) {
-                                Text(
-                                    chat.time,
-                                    fontSize = 10.sp,
-                                    color = muted,
-                                    modifier = Modifier.padding(
-                                        end = 5.dp,
-                                        bottom = 2.dp
+                    ) {
+                        if (!chat.mine) {
+                            if (!grouped) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .background(
+                                            Color(0xFFF0F1F3),
+                                            CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        room.name.take(1),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFF505660)
                                     )
-                                )
+                                }
+                            } else {
+                                Spacer(Modifier.width(30.dp))
                             }
 
-                            Column(
-                                modifier = Modifier
-                                    .widthIn(max = 220.dp)
-                                    .background(
-                                        if (chat.mine) myBubble else Color.White,
-                                        RoundedCornerShape(
-                                            topStart = 12.dp,
-                                            topEnd = 12.dp,
-                                            bottomStart = if (chat.mine) 12.dp else 4.dp,
-                                            bottomEnd = if (chat.mine) 4.dp else 12.dp
+                            Spacer(Modifier.width(8.dp))
+                        }
+
+                        Column {
+                            Row(
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                if (chat.mine) {
+                                    Text(
+                                        chat.time,
+                                        fontSize = 10.sp,
+                                        color = muted,
+                                        modifier = Modifier.padding(
+                                            end = 5.dp,
+                                            bottom = 2.dp
                                         )
                                     )
-                                    .padding(
-                                        horizontal = if (chat.imageUri != null) 5.dp else 12.dp,
-                                        vertical = if (chat.imageUri != null) 5.dp else 9.dp
-                                    )
-                            ) {
-                                if (chat.imageUri != null) {
-                                    AndroidView(
-                                        factory = { context ->
-                                            ImageView(context).apply {
-                                                scaleType =
-                                                    ImageView.ScaleType.CENTER_CROP
-                                            }
-                                        },
-                                        update = {
-                                            it.setImageURI(chat.imageUri)
-                                        },
-                                        modifier = Modifier
-                                            .size(180.dp)
-                                    )
-                                } else {
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .widthIn(max = bubbleMaxWidth)
+                                        .background(
+                                            if (chat.mine) myBubble else Color(0xFFF1F2F4),
+                                            RoundedCornerShape(
+                                                topStart = 10.dp,
+                                                topEnd = 10.dp,
+                                                bottomStart = if (chat.mine) 10.dp else 4.dp,
+                                                bottomEnd = if (chat.mine) 4.dp else 10.dp
+                                            )
+                                        )
+                                        .padding(
+                                            horizontal = if (chat.imageUri != null) 5.dp else 12.dp,
+                                            vertical = if (chat.imageUri != null) 5.dp else 9.dp
+                                        )
+                                ) {
+                                    if (chat.imageUri != null) {
+                                        AndroidView(
+                                            factory = { context ->
+                                                ImageView(context).apply {
+                                                    scaleType =
+                                                        ImageView.ScaleType.CENTER_CROP
+                                                }
+                                            },
+                                            update = {
+                                                it.setImageURI(chat.imageUri)
+                                            },
+                                            modifier = Modifier
+                                                .size((bubbleMaxWidth - 10.dp).coerceAtMost(180.dp))
+                                                .clip(RoundedCornerShape(6.dp))
+                                        )
+                                    } else {
+                                        Text(
+                                            chat.text,
+                                            fontSize = 15.sp,
+                                            lineHeight = 22.sp,
+                                            color = ink
+                                        )
+                                    }
+                                }
+
+                                if (!chat.mine) {
                                     Text(
-                                        chat.text,
-                                        fontSize = 14.sp,
-                                        lineHeight = 20.sp,
-                                        color = ink
+                                        chat.time,
+                                        fontSize = 10.sp,
+                                        color = muted,
+                                        modifier = Modifier.padding(
+                                            start = 5.dp,
+                                            bottom = 2.dp
+                                        )
                                     )
                                 }
                             }
-
-                            if (!chat.mine) {
-                                Text(
-                                    chat.time,
-                                    fontSize = 10.sp,
-                                    color = muted,
-                                    modifier = Modifier.padding(
-                                        start = 5.dp,
-                                        bottom = 2.dp
-                                    )
-                                )
-                            }
                         }
                     }
                 }
             }
+
         }
 
+        HorizontalDivider(color = Color(0xFFECEEF1))
         // 하단 입력창
         Row(
             modifier = Modifier
@@ -437,7 +382,7 @@ fun ChatRoomScreen(
         ) {
             IconButton(
                 onClick = { imagePicker.launch("image/*") },
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     Icons.Default.Add,
@@ -454,11 +399,8 @@ fun ChatRoomScreen(
                 onValueChange = { input = it },
                 modifier = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = 42.dp)
-                    .background(
-                        Color(0xFFF5F6F8),
-                        RoundedCornerShape(12.dp)
-                    )
+                    .defaultMinSize(minHeight = 48.dp)
+                    .border(1.dp, Color(0xFFE1E4E9), RoundedCornerShape(8.dp))
                     .padding(
                         horizontal = 13.dp,
                         vertical = 11.dp
@@ -469,13 +411,14 @@ fun ChatRoomScreen(
                     color = ink
                 ),
                 maxLines = 4,
+                cursorBrush = SolidColor(Color(0xFF3865FF)),
                 decorationBox = { innerTextField ->
                     Box {
                         if (input.isEmpty()) {
                             Text(
-                                "메시지를 입력하세요",
+                                "메시지 입력",
                                 fontSize = 14.sp,
-                                color = Color(0xFFABB1BA)
+                                color = Color(0xFF707680)
                             )
                         }
                         innerTextField()
@@ -498,21 +441,24 @@ fun ChatRoomScreen(
                             )
                         )
                         input = ""
-                        focusManager.clearFocus()
                     }
                 },
                 enabled = input.isNotBlank(),
-                modifier = Modifier.size(42.dp)
+                modifier = Modifier.size(48.dp)
             ) {
-                Icon(
-                    Icons.Default.ArrowUpward,
-                    contentDescription = "메시지 전송",
-                    tint = if (input.isNotBlank()) {
-                        Color(0xFF477CBD)
-                    } else {
-                        Color(0xFFBDC3CD)
-                    }
-                )
+                Box(Modifier.size(36.dp).background(
+                    if (input.isNotBlank()) ink else Color(0xFFF0F1F3), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Default.ArrowUpward,
+                        contentDescription = "메시지 전송",
+                        tint = if (input.isNotBlank()) {
+                            Color.White
+                        } else {
+                            Color(0xFF9A9FA8)
+                        }
+                    )
+                }
             }
         }
     }
