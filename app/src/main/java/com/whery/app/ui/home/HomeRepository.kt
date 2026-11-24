@@ -1,4 +1,4 @@
-package com.whery.app
+package com.whery.app.ui.home
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.Flow

@@ -28,14 +28,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.whery.app.data.model.Post
+import com.whery.app.data.model.PostType
 import java.util.Calendar
 import java.util.Locale
 
 @Composable
 fun PostScreen(
     type: String,
+    postViewModel: PostViewModel,
     onClose: () -> Unit,
-    onSubmit: () -> Unit
+    onSubmit: (String) -> Unit
 ) {
     val context = LocalContext.current
     val ink = Color(0xFF252932)
@@ -43,6 +46,17 @@ fun PostScreen(
     val blue = Color(0xFF477CBD)
     val green = Color(0xFF4B9274)
     val fieldColor = Color(0xFFF5F6F8)
+
+    val uiState by postViewModel.uiState.collectAsState()
+
+    LaunchedEffect(uiState.isSuccess) {
+        if (uiState.isSuccess) {
+            uiState.postId?.let { postId ->
+                postViewModel.resetPostState()
+                onSubmit(postId)
+            }
+        }
+    }
 
     var selectedType by rememberSaveable(type) {
         mutableStateOf(if (type == "FOUND") "FOUND" else "LOST")
@@ -774,7 +788,14 @@ fun PostScreen(
 
             Spacer(Modifier.height(28.dp))
         }
-
+        uiState.errorMessage?.let { message ->
+            Text(
+                text = message,
+                color = Color.Red,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(16.dp)
+            )
+        }
         // 하단 등록 버튼
         HorizontalDivider(
             thickness = 0.5.dp,
@@ -788,8 +809,48 @@ fun PostScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
             Button(
-                onClick = onSubmit,
-                enabled = canSubmit,
+                onClick = {
+                    val post = Post(
+                        type = if (selectedType == "LOST") {
+                            PostType.LOST
+                        } else {
+                            PostType.FOUND
+                        },
+                        title = title.trim(),
+                        category = when (category) {
+                            "이어폰" -> "audio"
+                            "카드" -> "card"
+                            "학생증" -> "id"
+                            "지갑" -> "wallet"
+                            "우산" -> "umbrella"
+                            "열쇠" -> "key"
+                            "전자기기" -> "electronics"
+                            "가방" -> "bag"
+                            else -> "other"
+                        },
+                        customCategory = customCategory.trim(),
+                        date = date,
+                        time = time,
+                        place = if (locationType == "SCHOOL") {
+                            "campus"
+                        } else {
+                            "out_campus"
+                        },
+                        locationName = when {
+                            locationType != "SCHOOL" -> outsideLocation
+                            building == "기타" -> customBuilding
+                            else -> building
+                        },
+                        detailLocation = detailLocation,
+                        description = description,
+                        tags = tags.toList(),
+                        storageType = storageType,
+                        storageLocation = storageLocation
+                    )
+
+                    postViewModel.createPost(post)
+                },
+                enabled = canSubmit && !uiState.isLoading && photos.isEmpty(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),

@@ -5,6 +5,7 @@ import com.whery.app.data.model.ChatMessage
 import com.whery.app.data.model.ChatRoom
 import com.whery.app.data.model.MyPost
 import com.whery.app.data.model.MyProfile
+import com.whery.app.data.model.Post
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -21,6 +22,15 @@ interface WheryRepository {
 
     /** POST /chat-rooms, idempotent by (postId, currentUser) on the server. */
     suspend fun openChatForPost(postId: String): String
+
+    // 게시물 등록
+    suspend fun createPost(post: Post): String
+
+    // 전체 활성 게시물 조회
+    fun observePosts(): Flow<List<Post>>
+
+    // 특정 게시물 상세 조회
+    suspend fun getPost(postId: String): Post?
 
     suspend fun markRoomAsRead(roomId: String)
     suspend fun sendTextMessage(roomId: String, text: String)

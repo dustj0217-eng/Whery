@@ -61,3 +61,31 @@ data class MyPost(
     val createdAt: Long,
     val chatCount: Int
 )
+
+data class Post(
+    val id: String = "",
+    val type: PostType = PostType.LOST,
+    val status: PostStatus = PostStatus.ACTIVE,
+
+    val title: String = "",
+    val category: String = "",
+    val customCategory: String = "",
+
+    val date: String = "",
+    val time: String = "",
+
+    val place: String = "",
+    val locationName: String = "",
+    val detailLocation: String = "",
+
+    val description: String = "",
+    val tags: List<String> = emptyList(),
+    val imageUrls: List<String> = emptyList(),
+
+    val storageType: String = "",
+    val storageLocation: String = "",
+
+    val authorId: String = "",
+    val createdAt: Long = 0L,
+    val chatCount: Int = 0
+)

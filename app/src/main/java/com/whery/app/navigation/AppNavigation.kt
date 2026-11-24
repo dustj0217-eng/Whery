@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -16,10 +17,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
+import com.whery.app.data.repository.FakeWheryRepository
+import com.whery.app.data.repository.FirebaseWheryRepository
 import com.whery.app.ui.home.HomeScreen
 import com.whery.app.ui.search.SearchScreen
 import com.whery.app.ui.post.PostScreen
@@ -27,11 +33,29 @@ import com.whery.app.ui.detail.DetailScreen
 import com.whery.app.ui.chat.ChatListScreen
 import com.whery.app.ui.chat.ChatRoomScreen
 import com.whery.app.ui.mypage.MyPageScreen
+import com.whery.app.ui.post.PostViewModel
 
 @Composable
 fun AppNavigation() {
 
     val navController = rememberNavController()
+    // Firebase Repository 생성
+    val firebaseRepository = remember {
+        FirebaseWheryRepository(
+            fallback = FakeWheryRepository()
+        )
+    }
+
+    // 공통 PostViewModel 생성
+    val postViewModel: PostViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                PostViewModel(
+                    repository = firebaseRepository
+                )
+            }
+        }
+    )
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -47,8 +71,7 @@ fun AppNavigation() {
             restoreState = true
         }
     }
-       
-    }
+
 
     val showBottomBar = currentRoute in listOf(
         Routes.HOME,
@@ -168,29 +191,24 @@ fun AppNavigation() {
             startDestination = Routes.HOME,
             modifier = Modifier.padding(innerPadding)
         ) {
-           composable(Routes.HOME) {
-            HomeScreen(
-                onLostClick = {
-                    navController.navigate(Routes.post("LOST"))
-                },
-                onFoundClick = {
-                    navController.navigate(Routes.post("FOUND"))
-                },
-                onSearchClick = {
-                    navController.navigate(Routes.SEARCH)
-                },
-                onChatClick = {
-                    navController.navigate(Routes.CHAT_LIST)
-                },
-                onPostClick = {
-                    navController.navigate(Routes.post("LOST"))
-                },
-                onDetailClick = { postId ->
-                    navController.navigate(Routes.detail(postId))
-                }
+            composable(Routes.HOME) {
+                HomeScreen(
+                    onLostClick = {
+                        navController.navigate(Routes.post("LOST"))
+                    },
+                    onFindClick = {
+                        navController.navigate(Routes.post("FOUND"))
+                    },
+                    onSearchClick = {
+                        navController.navigate(Routes.SEARCH)
+                    },
+                    onNotificationClick = {
+                        // TODO: 알림 화면 경로가 추가되면 연결
+                    },
+                    onDetailClick = { postId ->
+                        navController.navigate(Routes.detail(postId))
+                    }
                 )
-           }
-                
             }
 
             // 검색
@@ -219,16 +237,22 @@ fun AppNavigation() {
 
                 PostScreen(
                     type = type,
+                    postViewModel = postViewModel,
                     onClose = {
                         navController.popBackStack()
                     },
-                    onSubmit = {
+                    onSubmit = {postId ->
                         navController.navigate(
-                            Routes.detail("test-post-1")
-                        )
+                            Routes.detail(postId)
+                        ) {
+                            popUpTo(Routes.POST) {
+                                inclusive = true
+                            }
+                        }
                     }
                 )
             }
+
 
             // 게시글 상세
             composable(
