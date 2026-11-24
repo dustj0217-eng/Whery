@@ -20,8 +20,13 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.whery.app.ui.post.PostViewModel
 
 
 // ==============================
@@ -61,24 +67,64 @@ private val HomeGreenLight = Color(0xFFEEF8F2)
 @Composable
 fun HomeScreen(
     onNotificationClick: () -> Unit,
+    postViewModel: PostViewModel,
     onSearchClick: () -> Unit,
     onLostClick: () -> Unit,
     onFindClick: () -> Unit,
     onDetailClick: ((String) -> Unit)? = null
 ) {
-    val repository = LocalHomeRepository.current
+    val firebasePosts by postViewModel.posts.collectAsState()
+    val isLoading by postViewModel.isPostsLoading.collectAsState()
+    val errorMessage by postViewModel.queryError.collectAsState()
 
-    val factory = remember(repository) {
-        HomeViewModel.factory(repository)
+    var selectedPlace by rememberSaveable {
+        mutableStateOf(PlaceScope.ALL)
     }
 
-    val homeViewModel: HomeViewModel = viewModel(
-        factory = factory
-    )
+    var selectedCategory by rememberSaveable {
+        mutableStateOf(ItemCategory.ALL)
+    }
 
-    val state by homeViewModel.uiState
-        .collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        postViewModel.loadPosts()
+    }
 
+// 게시물 필터링 및 최신순 정렬
+    val recentPosts = firebasePosts
+        .filter { post ->
+            val placeMatch =
+                selectedPlace == PlaceScope.ALL ||
+                        post.place == selectedPlace.serverValue
+
+            val categoryMatch =
+                selectedCategory == ItemCategory.ALL ||
+                        post.category == selectedCategory.serverValue
+
+            placeMatch && categoryMatch
+        }
+        .sortedByDescending { it.createdAt }
+        .take(20)
+        .map { post ->
+            HomePost(
+                id = post.id,
+                type = PostType.valueOf(post.type.name),
+                title = post.title,
+                locationName = post.locationName,
+                time = post.createdAt,
+                thumbnailUrl = post.imageUrls.firstOrNull()
+            )
+        }
+
+// 게시물 조회 상태
+    val firebaseFeed: HomeFeed = when {
+        isLoading -> HomeFeed.Loading
+
+        errorMessage != null -> HomeFeed.Error(
+            errorMessage ?: "게시물 조회에 실패했습니다."
+        )
+
+        else -> HomeFeed.Content(recentPosts)
+    }
     Scaffold(
         containerColor = HomeBackground
     ) { innerpadding ->
@@ -145,68 +191,150 @@ fun HomeScreen(
             // 장소 및 물건 필터
             item(key = "filters") {
                 HomeFilter(
-                    selectedPlace = state.query.place,
-                    selectedCategory = state.query.category,
-                    onPlaceChange = homeViewModel::selectPlace,
-                    onCategoryChange = homeViewModel::selectCategory,
+                    // 장소 및 물건 필터
+                    selectedPlace = selectedPlace,
+                    selectedCategory = selectedCategory,
+                    onPlaceChange = { selectedPlace = it },
+                    onCategoryChange = { selectedCategory = it },
                     onSearchClick = onSearchClick
                 )
             }
 
-            // 구분선
-            item(key = "divider") {
-                HorizontalDivider(
-                    modifier = Modifier.padding(
-                        horizontal = 20.dp
-                    ),
-                    thickness = 1.dp,
-                    color = HomeBorder
-                )
-            }
 
-            // 최근 게시물 제목
-            item(key = "feed_header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
+        // 구분선
+        item(key = "divider") {
+            HorizontalDivider(
+                modifier = Modifier.padding(
+                    horizontal = 20.dp
+                ),
+                thickness = 1.dp,
+                color = HomeBorder
+            )
+        }
+
+        // 최근 게시물 제목
+        item(key = "feed_header") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+            ) {
+                Text(
+                    text = "최근 등록",
+                    color = HomeSubText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+
+                Spacer(Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "최근 등록",
-                        color = HomeSubText,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
+                        text = "지금 올라온 분실·습득물",
+                        modifier = Modifier.weight(1f),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = HomeText
                     )
 
-                    Spacer(Modifier.height(6.dp))
+                    val feed = firebaseFeed
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                    if (feed is HomeFeed.Content) {
+                        Surface(
+                            color = HomeGray,
+                            shape = CircleShape
+                        ) {
+                            Text(
+                                text = "${feed.posts.size}개",
+                                color = HomeSubText,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(
+                                    horizontal = 12.dp,
+                                    vertical = 6.dp
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 게시물 상태에 따른 화면 구성
+        when (val feed = firebaseFeed) {
+
+            // 로딩 중
+            HomeFeed.Loading -> {
+                item(key = "loading") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+
+                        horizontalAlignment =
+                            Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = "지금 올라온 분실·습득물",
-                            modifier = Modifier.weight(1f),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = HomeText
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                            color = HomeBlue,
+                            strokeWidth = 3.dp
                         )
 
-                        val feed = state.feed
+                        Spacer(Modifier.height(12.dp))
 
-                        if (feed is HomeFeed.Content) {
-                            Surface(
-                                color = HomeGray,
-                                shape = CircleShape
+                        Text(
+                            text = "게시물을 불러오는 중이에요.",
+                            color = HomeSubText,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+
+            // 오류 발생
+            is HomeFeed.Error -> {
+                item(key = "error") {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp),
+
+                        color = HomeGray,
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+
+                            horizontalAlignment =
+                                Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "게시물을 불러오지 못했어요.",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = HomeText
+                            )
+
+                            Spacer(Modifier.height(8.dp))
+
+                            Text(
+                                text = feed.message,
+                                color = HomeSubText,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(Modifier.height(8.dp))
+
+                            TextButton(
+                                onClick = { postViewModel.loadPosts() }
                             ) {
                                 Text(
-                                    text = "${feed.posts.size}개",
-                                    color = HomeSubText,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(
-                                        horizontal = 12.dp,
-                                        vertical = 6.dp
-                                    )
+                                    text = "다시 시도",
+                                    color = HomeBlue,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
@@ -214,40 +342,12 @@ fun HomeScreen(
                 }
             }
 
-            // 게시물 상태에 따른 화면 구성
-            when (val feed = state.feed) {
+            // 게시물 조회 성공
+            is HomeFeed.Content -> {
 
-                // 로딩 중
-                HomeFeed.Loading -> {
-                    item(key = "loading") {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(32.dp),
-
-                            horizontalAlignment =
-                                Alignment.CenterHorizontally
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(28.dp),
-                                color = HomeBlue,
-                                strokeWidth = 3.dp
-                            )
-
-                            Spacer(Modifier.height(12.dp))
-
-                            Text(
-                                text = "게시물을 불러오는 중이에요.",
-                                color = HomeSubText,
-                                fontSize = 13.sp
-                            )
-                        }
-                    }
-                }
-
-                // 오류 발생
-                is HomeFeed.Error -> {
-                    item(key = "error") {
+                // 게시물이 없는 경우
+                if (feed.posts.isEmpty()) {
+                    item(key = "empty") {
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -257,121 +357,69 @@ fun HomeScreen(
                             shape = RoundedCornerShape(20.dp)
                         ) {
                             Column(
-                                modifier = Modifier.padding(24.dp),
+                                modifier = Modifier.padding(28.dp),
 
                                 horizontalAlignment =
                                     Alignment.CenterHorizontally
                             ) {
+                                Surface(
+                                    modifier = Modifier.size(56.dp),
+                                    color = Color.White,
+                                    shape = CircleShape
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector =
+                                                Icons.Outlined.Search,
+                                            contentDescription = null,
+                                            tint = HomeSubText,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.height(16.dp))
+
                                 Text(
-                                    text = "게시물을 불러오지 못했어요.",
-                                    fontWeight = FontWeight.Bold,
+                                    text = "아직 등록된 게시물이 없어요.",
                                     fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
                                     color = HomeText
                                 )
 
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(6.dp))
 
                                 Text(
-                                    text = feed.message,
-                                    color = HomeSubText,
+                                    text = "다른 장소나 물건으로 검색해 보세요.",
                                     fontSize = 13.sp,
+                                    color = HomeSubText,
                                     textAlign = TextAlign.Center
                                 )
-
-                                Spacer(Modifier.height(8.dp))
-
-                                TextButton(
-                                    onClick = homeViewModel::retry
-                                ) {
-                                    Text(
-                                        text = "다시 시도",
-                                        color = HomeBlue,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
                             }
                         }
                     }
                 }
 
-                // 게시물 조회 성공
-                is HomeFeed.Content -> {
+                // 게시물 목록
+                items(
+                    items = feed.posts,
+                    key = { post -> "post:${post.id}" },
+                    contentType = { "post" }
+                ) { post ->
 
-                    // 게시물이 없는 경우
-                    if (feed.posts.isEmpty()) {
-                        item(key = "empty") {
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp),
-
-                                color = HomeGray,
-                                shape = RoundedCornerShape(20.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(28.dp),
-
-                                    horizontalAlignment =
-                                        Alignment.CenterHorizontally
-                                ) {
-                                    Surface(
-                                        modifier = Modifier.size(56.dp),
-                                        color = Color.White,
-                                        shape = CircleShape
-                                    ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector =
-                                                    Icons.Outlined.Search,
-                                                contentDescription = null,
-                                                tint = HomeSubText,
-                                                modifier = Modifier.size(28.dp)
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(Modifier.height(16.dp))
-
-                                    Text(
-                                        text = "아직 등록된 게시물이 없어요.",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = HomeText
-                                    )
-
-                                    Spacer(Modifier.height(6.dp))
-
-                                    Text(
-                                        text = "다른 장소나 물건으로 검색해 보세요.",
-                                        fontSize = 13.sp,
-                                        color = HomeSubText,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
+                    HomePostCard(
+                        post = post,
+                        onClick = {
+                            onDetailClick?.invoke(post.id)
                         }
-                    }
-
-                    // 게시물 목록
-                    items(
-                        items = feed.posts,
-                        key = { post -> "post:${post.id}" },
-                        contentType = { "post" }
-                    ) { post ->
-
-                        HomePostCard(
-                            post = post,
-                            onClick = {
-                                onDetailClick?.invoke(post.id)
-                            }
-                        )
-                    }
+                    )
                 }
             }
         }
     }
+}
 }
 
 
