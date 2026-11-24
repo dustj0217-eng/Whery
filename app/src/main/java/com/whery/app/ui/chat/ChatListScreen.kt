@@ -1,4 +1,3 @@
-
 package com.whery.app.ui.chat
 
 import androidx.compose.foundation.*
@@ -6,6 +5,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -35,9 +40,9 @@ private data class ChatPreview(
 fun ChatListScreen(
     onChatClick: (String) -> Unit
 ) {
-    val ink = Color(0xFF252932)
-    val muted = Color(0xFF969DA8)
-    val accent = Color(0xFF477CBD)
+    val ink = Color(0xFF17191D)
+    val muted = Color(0xFF707680)
+    val accent = Color(0xFF3865FF)
 
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -65,6 +70,11 @@ fun ChatListScreen(
         )
     }
 
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(searching) {
+        if (searching) focusRequester.requestFocus()
+    }
+
     val filtered = chats.filter {
         (!unreadOnly || it.unread > 0) &&
                 (
@@ -84,7 +94,7 @@ fun ChatListScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .heightIn(min = 56.dp)
                 .padding(start = 20.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -93,7 +103,7 @@ fun ChatListScreen(
                     "채팅",
                     modifier = Modifier.weight(1f),
                     fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = ink
                 )
 
@@ -110,15 +120,14 @@ fun ChatListScreen(
                     onValueChange = { query = it },
                     modifier = Modifier
                         .weight(1f)
-                        .background(
-                            Color(0xFFF4F5F7),
-                            RoundedCornerShape(10.dp)
-                        )
+                        .focusRequester(focusRequester)
+                        .border(1.dp, Color(0xFFE1E4E9), RoundedCornerShape(8.dp))
                         .padding(
                             horizontal = 14.dp,
                             vertical = 11.dp
                         ),
                     singleLine = true,
+                    cursorBrush = SolidColor(accent),
                     textStyle = TextStyle(
                         fontSize = 14.sp,
                         color = ink
@@ -152,47 +161,33 @@ fun ChatListScreen(
             }
         }
 
-        // 간결한 필터
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(44.dp)
-                .padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            Text(
-                "전체",
-                fontSize = 14.sp,
-                fontWeight = if (!unreadOnly) {
-                    FontWeight.Bold
-                } else {
-                    FontWeight.Normal
-                },
-                color = if (!unreadOnly) ink else muted,
-                modifier = Modifier
-                    .clickable { unreadOnly = false }
-                    .padding(end = 20.dp, top = 8.dp, bottom = 8.dp)
-            )
-
-            Text(
-                "안 읽음",
-                fontSize = 14.sp,
-                fontWeight = if (unreadOnly) {
-                    FontWeight.Bold
-                } else {
-                    FontWeight.Normal
-                },
-                color = if (unreadOnly) ink else muted,
-                modifier = Modifier
-                    .clickable { unreadOnly = true }
-                    .padding(vertical = 8.dp)
-            )
+            listOf(false to "전체", true to "안 읽음").forEach { (unread, label) ->
+                val selected = unreadOnly == unread
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .selectable(selected = selected, role = Role.Tab) { unreadOnly = unread },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(label, fontSize = 14.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) ink else muted)
+                        if (unread) Text(chats.count { it.unread > 0 }.toString(),
+                            fontSize = 12.sp, color = accent)
+                    }
+                    if (selected) Box(Modifier.matchParentSize()) {
+                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(ink))
+                    }
+                }
+            }
         }
-
-        HorizontalDivider(
-            color = Color(0xFFEBEDF1),
-            thickness = 0.5.dp
-        )
+        HorizontalDivider(color = Color(0xFFECEEF1))
 
         if (filtered.isEmpty()) {
             Column(
@@ -210,7 +205,7 @@ fun ChatListScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "채팅 내역이 없습니다",
+                    when { query.isNotBlank() -> "검색 결과가 없습니다"; unreadOnly -> "읽지 않은 채팅이 없습니다"; else -> "채팅 내역이 없습니다" },
                     fontSize = 14.sp,
                     color = muted
                 )
@@ -221,124 +216,54 @@ fun ChatListScreen(
             ) {
                 items(filtered, key = { it.id }) { chat ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onChatClick(chat.id)
-                            }
-                            .padding(
-                                horizontal = 20.dp,
-                                vertical = 13.dp
-                            ),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth()
+                            .clickable { onChatClick(chat.id) }
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.Top
                     ) {
-
-                        // 프로필
                         Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .background(
-                                    Color(0xFFE8EDF4),
-                                    RoundedCornerShape(16.dp)
-                                ),
+                            modifier = Modifier.size(40.dp).background(Color(0xFFF0F1F3), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                chat.name.take(1),
-                                color = Color(0xFF60758F),
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                            Text(chat.name.take(1), color = Color(0xFF505660),
+                                fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         }
-
                         Spacer(Modifier.width(12.dp))
-
-                        Column(Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    chat.name,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = ink
-                                )
-
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(chat.name, modifier = Modifier.weight(1f), fontSize = 15.sp,
+                                    fontWeight = if (chat.unread > 0) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Spacer(Modifier.width(8.dp))
-
-                                Text(
-                                    chat.type,
-                                    fontSize = 11.sp,
-                                    color = if (chat.type == "분실") {
-                                        accent
-                                    } else {
-                                        Color(0xFF548B72)
-                                    }
-                                )
+                                Text(chat.time, fontSize = 11.sp, color = muted)
                             }
-
-                            Spacer(Modifier.height(4.dp))
-
-                            Text(
-                                chat.message,
-                                fontSize = 13.sp,
-                                color = Color(0xFF58616D),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-
-                            Spacer(Modifier.height(4.dp))
-
-                            Text(
-                                chat.item,
-                                fontSize = 11.sp,
-                                color = muted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        Spacer(Modifier.width(8.dp))
-
-                        Column(
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                chat.time,
-                                fontSize = 10.sp,
-                                color = muted
-                            )
-
-                            Spacer(Modifier.height(12.dp))
-
-                            if (chat.unread > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .defaultMinSize(
-                                            minWidth = 20.dp,
-                                            minHeight = 20.dp
-                                        )
-                                        .background(
-                                            accent,
-                                            RoundedCornerShape(10.dp)
-                                        )
-                                        .padding(horizontal = 5.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        chat.unread.toString(),
-                                        fontSize = 10.sp,
-                                        color = Color.White
-                                    )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(chat.type, fontSize = 12.sp,
+                                    color = if (chat.type == "분실") accent else Color(0xFF198D68))
+                                Text(" · ", color = muted, fontSize = 12.sp)
+                                Text(chat.item, modifier = Modifier.weight(1f), fontSize = 12.sp,
+                                    color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(chat.message, modifier = Modifier.weight(1f), fontSize = 14.sp,
+                                    color = if (chat.unread > 0) ink else muted,
+                                    fontWeight = if (chat.unread > 0) FontWeight.Medium else FontWeight.Normal,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (chat.unread > 0) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Box(Modifier.defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
+                                        .background(accent, CircleShape).padding(horizontal = 5.dp),
+                                        contentAlignment = Alignment.Center) {
+                                        Text(chat.unread.toString(), fontSize = 10.sp, color = Color.White)
+                                    }
                                 }
                             }
                         }
                     }
 
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = 78.dp),
-                        color = Color(0xFFF0F1F3),
+                        modifier = Modifier.padding(start = 72.dp, end = 20.dp),
+                        color = Color(0xFFECEEF1),
                         thickness = 0.5.dp
                     )
                 }

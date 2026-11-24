@@ -2,7 +2,6 @@ package com.whery.app.ui.detail
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -22,13 +21,25 @@ import com.whery.app.data.model.PostType
 import kotlinx.coroutines.launch
 
 
+// ─────────────────────────────────────────────
+// Design tokens
+// ─────────────────────────────────────────────
+
 private val DetailInk = Color(0xFF17191D)
-private val DetailGray = Color(0xFF838A96)
-private val DetailSurface = Color(0xFFF5F6F8)
+private val DetailSecondary = Color(0xFF505660)
+private val DetailGray = Color(0xFF707680)
+private val DetailLine = Color(0xFFECEEF1)
+
 private val DetailBlue = Color(0xFF3865FF)
 private val DetailGreen = Color(0xFF198D68)
 
-// 서버 데이터를 상세 화면에서 사용하기 위한 모델
+private val DetailHorizontalPadding = 20.dp
+
+
+// ─────────────────────────────────────────────
+// Data model
+// ─────────────────────────────────────────────
+
 data class DetailPost(
     val id: String,
     val type: PostType,
@@ -43,6 +54,11 @@ data class DetailPost(
     val categoryName: String,
     val placeScopeName: String
 )
+
+
+// ─────────────────────────────────────────────
+// Detail screen
+// ─────────────────────────────────────────────
 
 @Composable
 fun DetailScreen(
@@ -59,63 +75,50 @@ fun DetailScreen(
         mutableStateOf(false)
     }
 
-    val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarHostState = remember {
+        SnackbarHostState()
+    }
+
     val scope = rememberCoroutineScope()
 
     // 다른 게시물의 데이터가 잠깐 표시되는 것을 방지
-    val currentPost = post?.takeIf { it.id == postId }
+    val currentPost = post?.takeIf {
+        it.id == postId
+    }
 
     Scaffold(
         containerColor = Color.White,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+
         snackbarHost = {
             SnackbarHost(snackbarHostState)
         },
+
         topBar = {
             DetailTopBar(
                 onBack = onBack,
                 shareEnabled = currentPost != null && !isLoading,
-                onShareClick = { showShareSheet = true },
+                onShareClick = {
+                    showShareSheet = true
+                },
                 onMoreClick = onMoreClick
             )
         },
+
         bottomBar = {
-            if (currentPost != null && !isLoading && errorMessage == null) {
-                Surface(color = Color.White) {
-                    Button(
-                        onClick = onChatClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(
-                                horizontal = 24.dp,
-                                vertical = 12.dp
-                            )
-                            .heightIn(min = 58.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = DetailInk,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ChatBubbleOutline,
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp)
-                        )
-
-                        Spacer(Modifier.width(10.dp))
-
-                        Text(
-                            text = "작성자와 채팅하기",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
+            if (
+                currentPost != null &&
+                !isLoading &&
+                errorMessage == null
+            ) {
+                DetailBottomBar(
+                    onChatClick = onChatClick
+                )
             }
         }
+
     ) { innerPadding ->
+
         when {
             isLoading -> {
                 Box(
@@ -124,7 +127,11 @@ fun DetailScreen(
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = DetailInk)
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        color = DetailInk,
+                        strokeWidth = 2.dp
+                    )
                 }
             }
 
@@ -160,7 +167,11 @@ fun DetailScreen(
     ) {
         PostShareSheet(
             post = currentPost,
-            onDismiss = { showShareSheet = false },
+
+            onDismiss = {
+                showShareSheet = false
+            },
+
             onCopied = {
                 showShareSheet = false
 
@@ -174,6 +185,11 @@ fun DetailScreen(
     }
 }
 
+
+// ─────────────────────────────────────────────
+// Top bar
+// ─────────────────────────────────────────────
+
 @Composable
 private fun DetailTopBar(
     onBack: () -> Unit,
@@ -181,59 +197,62 @@ private fun DetailTopBar(
     onShareClick: () -> Unit,
     onMoreClick: (() -> Unit)?
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(
-                horizontal = 24.dp,
-                vertical = 8.dp
-            ),
-        verticalAlignment = Alignment.CenterVertically
+    Surface(
+        color = Color.White
     ) {
-        DetailRoundButton(
-            icon = Icons.AutoMirrored.Outlined.ArrowBack,
-            description = "뒤로 가기",
-            onClick = onBack
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 8.dp)
+                .heightIn(min = 56.dp),
 
-        Spacer(Modifier.weight(1f))
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            DetailActionButton(
+                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                description = "뒤로 가기",
+                onClick = onBack
+            )
 
-        DetailRoundButton(
-            icon = Icons.Outlined.Share,
-            description = "게시글 공유",
-            enabled = shareEnabled,
-            onClick = onShareClick
-        )
+            Spacer(Modifier.weight(1f))
 
-        Spacer(Modifier.width(10.dp))
+            DetailActionButton(
+                icon = Icons.Outlined.Share,
+                description = "게시글 공유",
+                enabled = shareEnabled,
+                onClick = onShareClick
+            )
 
-        DetailRoundButton(
-            icon = Icons.Outlined.MoreHoriz,
-            description = "더 보기",
-            enabled = onMoreClick != null,
-            onClick = { onMoreClick?.invoke() }
-        )
+            DetailActionButton(
+                icon = Icons.Outlined.MoreHoriz,
+                description = "더 보기",
+                enabled = onMoreClick != null,
+                onClick = {
+                    onMoreClick?.invoke()
+                }
+            )
+        }
     }
 }
 
+
 @Composable
-private fun DetailRoundButton(
+private fun DetailActionButton(
     icon: ImageVector,
     description: String,
     onClick: () -> Unit,
     enabled: Boolean = true
 ) {
-    FilledIconButton(
+    IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(44.dp),
-        shape = CircleShape,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = DetailSurface,
+
+        modifier = Modifier.size(48.dp),
+
+        colors = IconButtonDefaults.iconButtonColors(
             contentColor = DetailInk,
-            disabledContainerColor = DetailSurface,
-            disabledContentColor = DetailGray
+            disabledContentColor = Color(0xFFC5C8CE)
         )
     ) {
         Icon(
@@ -243,6 +262,75 @@ private fun DetailRoundButton(
         )
     }
 }
+
+
+// ─────────────────────────────────────────────
+// Bottom bar
+// ─────────────────────────────────────────────
+
+@Composable
+private fun DetailBottomBar(
+    onChatClick: () -> Unit
+) {
+    Surface(
+        color = Color.White
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = DetailLine
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(
+                        horizontal = DetailHorizontalPadding,
+                        vertical = 12.dp
+                    )
+            ) {
+                Button(
+                    onClick = onChatClick,
+
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp),
+
+                    shape = RoundedCornerShape(10.dp),
+
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = DetailInk,
+                        contentColor = Color.White
+                    ),
+
+                    contentPadding = PaddingValues(
+                        horizontal = 20.dp,
+                        vertical = 14.dp
+                    ),
+
+                    elevation = null
+
+                ) {
+                    Text(
+                        text = "채팅하기",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = 20.sp,
+                        letterSpacing = 0.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+// ─────────────────────────────────────────────
+// Main content
+// ─────────────────────────────────────────────
 
 @Composable
 private fun DetailContent(
@@ -255,236 +343,394 @@ private fun DetailContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+            .padding(horizontal = DetailHorizontalPadding)
     ) {
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(12.dp))
 
+        // 게시글 상태, 제목, 작성자
+        DetailHeader(
+            post = post,
+            isLost = isLost
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        DetailDivider()
+
+        Spacer(Modifier.height(18.dp))
+
+        // 위치 및 시간 정보
+        DetailMetadata(
+            post = post,
+            isLost = isLost
+        )
+
+        Spacer(Modifier.height(18.dp))
+
+        DetailDivider()
+
+        Spacer(Modifier.height(24.dp))
+
+        // 상세 특징
+        DetailDescription(
+            description = post.description
+        )
+
+        // 태그
+        if (post.tags.isNotEmpty()) {
+            Spacer(Modifier.height(18.dp))
+
+            DetailTags(
+                tags = post.tags
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        DetailDivider()
+
+        Spacer(Modifier.height(18.dp))
+
+        // 유사 게시물 매칭 기준
+        DetailMatchingInfo(
+            post = post
+        )
+
+        Spacer(Modifier.height(32.dp))
+    }
+}
+
+
+// ─────────────────────────────────────────────
+// Header
+// ─────────────────────────────────────────────
+
+@Composable
+private fun DetailHeader(
+    post: DetailPost,
+    isLost: Boolean
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(50),
+            Text(
+                text = if (isLost) "분실" else "습득",
+
                 color = if (isLost) {
-                    Color(0xFFEAF0FF)
+                    DetailBlue
                 } else {
-                    Color(0xFFE8F6EF)
-                }
-            ) {
-                Text(
-                    text = if (isLost) "분실" else "습득",
-                    modifier = Modifier.padding(
-                        horizontal = 12.dp,
-                        vertical = 7.dp
-                    ),
-                    color = if (isLost) DetailBlue else DetailGreen,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+                    DetailGreen
+                },
+
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Text(
+                text = "·",
+                color = DetailGray,
+                fontSize = 12.sp
+            )
 
             Text(
                 text = post.relativeTimeText,
                 color = DetailGray,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Normal
             )
         }
 
+        Spacer(Modifier.height(10.dp))
+
+        // 화면에서 가장 높은 시각적 위계
         Text(
             text = post.title,
             color = DetailInk,
-            fontSize = 27.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 24.sp,
+            lineHeight = 32.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = (-0.6).sp
         )
 
+        Spacer(Modifier.height(12.dp))
+
+        DetailAuthor(
+            authorName = post.authorName,
+            isStudentVerified = post.isStudentVerified
+        )
+    }
+}
+
+
+// ─────────────────────────────────────────────
+// Author
+// ─────────────────────────────────────────────
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DetailAuthor(
+    authorName: String,
+    isStudentVerified: Boolean
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Icon(
                 imageVector = Icons.Outlined.AccountCircle,
                 contentDescription = null,
                 tint = DetailGray,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(16.dp)
             )
 
             Text(
-                text = post.authorName,
-                color = Color(0xFF586170),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            if (post.isStudentVerified) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color(0xFFEEF4FF)
-                ) {
-                    Text(
-                        text = "재학생 인증",
-                        modifier = Modifier.padding(
-                            horizontal = 10.dp,
-                            vertical = 6.dp
-                        ),
-                        color = DetailBlue,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            DetailInfoCard(
-                title = if (isLost) "마지막 위치" else "발견 위치",
-                value = post.locationName,
-                icon = Icons.Outlined.LocationOn,
-                modifier = Modifier.weight(1f)
-            )
-
-            DetailInfoCard(
-                title = if (isLost) "분실 시점" else "습득 시점",
-                value = post.occurredAtText,
-                icon = Icons.Outlined.Schedule,
-                modifier = Modifier.weight(1f)
+                text = authorName,
+                color = DetailSecondary,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Normal
             )
         }
 
-        Column(
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(
-                text = "상세 특징",
-                color = DetailGray,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                text = post.description,
-                color = DetailInk,
-                fontSize = 16.sp,
-                lineHeight = 28.sp
-            )
-        }
-
-        if (post.tags.isNotEmpty()) {
-            DetailTags(tags = post.tags)
-        }
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = DetailSurface
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "비슷한 게시물을 찾는 기준",
-                    color = DetailGray,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Text(
-                    text = listOf(
-                        post.categoryName,
-                        post.placeScopeName,
-                        post.locationName
-                    ).filter { it.isNotBlank() }
-                        .joinToString(" · "),
-                    color = DetailInk,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-    }
-}
-
-@Composable
-private fun DetailInfoCard(
-    title: String,
-    value: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        color = DetailSurface
-    ) {
-        Column(
-            modifier = Modifier
-                .heightIn(min = 112.dp)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
+        if (isStudentVerified) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
-                    imageVector = icon,
+                    imageVector = Icons.Outlined.CheckCircle,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = DetailGray
+                    tint = DetailBlue,
+                    modifier = Modifier.size(14.dp)
                 )
 
                 Text(
-                    text = title,
-                    color = DetailGray,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
+                    text = "재학생 인증",
+                    color = DetailBlue,
+                    fontSize = 11.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Medium
                 )
             }
-
-            Text(
-                text = value,
-                color = DetailInk,
-                fontSize = 14.sp,
-                lineHeight = 22.sp,
-                fontWeight = FontWeight.SemiBold
-            )
         }
     }
 }
+
+
+// ─────────────────────────────────────────────
+// Metadata
+// ─────────────────────────────────────────────
+
+@Composable
+private fun DetailMetadata(
+    post: DetailPost,
+    isLost: Boolean
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        DetailInfoRow(
+            icon = Icons.Outlined.LocationOn,
+
+            title = if (isLost) {
+                "마지막 위치"
+            } else {
+                "발견 위치"
+            },
+
+            value = post.locationName
+        )
+
+        DetailInfoRow(
+            icon = Icons.Outlined.Schedule,
+
+            title = if (isLost) {
+                "분실 시점"
+            } else {
+                "습득 시점"
+            },
+
+            value = post.occurredAtText
+        )
+    }
+}
+
+
+@Composable
+private fun DetailInfoRow(
+    icon: ImageVector,
+    title: String,
+    value: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = DetailGray,
+
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(18.dp)
+        )
+
+        Spacer(Modifier.width(8.dp))
+
+        Text(
+            text = title,
+            color = DetailGray,
+            fontSize = 13.sp,
+            lineHeight = 22.sp,
+            fontWeight = FontWeight.Normal,
+
+            modifier = Modifier.weight(0.85f)
+        )
+
+        Spacer(Modifier.width(12.dp))
+
+        Text(
+            text = value,
+            color = DetailInk,
+            fontSize = 14.sp,
+            lineHeight = 22.sp,
+            fontWeight = FontWeight.Medium,
+
+            modifier = Modifier.weight(1.5f)
+        )
+    }
+}
+
+
+// ─────────────────────────────────────────────
+// Description
+// ─────────────────────────────────────────────
+
+@Composable
+private fun DetailDescription(
+    description: String
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = "상세 특징",
+            color = DetailInk,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.Medium
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            text = description,
+            color = DetailSecondary,
+            fontSize = 16.sp,
+            lineHeight = 25.sp,
+            fontWeight = FontWeight.Normal,
+            letterSpacing = (-0.1).sp
+        )
+    }
+}
+
+
+// ─────────────────────────────────────────────
+// Tags
+// ─────────────────────────────────────────────
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailTags(tags: List<String>) {
+private fun DetailTags(
+    tags: List<String>
+) {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxWidth(),
+
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         tags.forEach { tag ->
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = DetailSurface
-            ) {
-                Text(
-                    text = "#${tag.removePrefix("#")}",
-                    modifier = Modifier.padding(
-                        horizontal = 12.dp,
-                        vertical = 8.dp
-                    ),
-                    color = Color(0xFF626B78),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+            Text(
+                text = "#${tag.removePrefix("#")}",
+                color = DetailGray,
+                fontSize = 13.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Normal
+            )
         }
     }
 }
+
+
+// ─────────────────────────────────────────────
+// Matching information
+// ─────────────────────────────────────────────
+
+@Composable
+private fun DetailMatchingInfo(
+    post: DetailPost
+) {
+    val matchingText = listOf(
+        post.categoryName,
+        post.placeScopeName,
+        post.locationName
+    )
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = "비슷한 게시물을 찾는 기준",
+            color = DetailGray,
+            fontSize = 12.sp,
+            lineHeight = 18.sp,
+            fontWeight = FontWeight.Normal
+        )
+
+        Text(
+            text = matchingText,
+            color = DetailSecondary,
+            fontSize = 13.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.Normal
+        )
+    }
+}
+
+
+// ─────────────────────────────────────────────
+// Divider
+// ─────────────────────────────────────────────
+
+@Composable
+private fun DetailDivider() {
+    HorizontalDivider(
+        modifier = Modifier.fillMaxWidth(),
+        thickness = 1.dp,
+        color = DetailLine
+    )
+}
+
+
+// ─────────────────────────────────────────────
+// Error / empty state
+// ─────────────────────────────────────────────
 
 @Composable
 private fun DetailMessage(
@@ -496,19 +742,35 @@ private fun DetailMessage(
         modifier = modifier
             .fillMaxSize()
             .padding(24.dp),
+
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Text(
             text = message,
-            color = DetailGray
+            color = DetailGray,
+            fontSize = 14.sp,
+            lineHeight = 22.sp,
+            fontWeight = FontWeight.Normal,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
 
         if (onRetry != null) {
-            TextButton(onClick = onRetry) {
-                Text("다시 시도")
+            Spacer(Modifier.height(10.dp))
+
+            TextButton(
+                onClick = onRetry,
+
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = DetailInk
+                )
+            ) {
+                Text(
+                    text = "다시 시도",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
         }
     }
 }
-
