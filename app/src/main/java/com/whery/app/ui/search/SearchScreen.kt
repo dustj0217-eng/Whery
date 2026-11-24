@@ -29,6 +29,7 @@ import com.whery.app.ui.home.HomePost
 import com.whery.app.ui.home.HomePostCard
 import com.whery.app.ui.home.ItemCategory
 import com.whery.app.ui.home.PlaceScope
+import com.whery.app.ui.post.PostViewModel
 
 private val SearchInk = Color(0xFF17191D)
 private val SearchGray = Color(0xFF8B929E)
@@ -50,11 +51,7 @@ data class SearchQuery(
 @Composable
 fun SearchScreen(
     onPostClick: (String) -> Unit,
-    posts: List<HomePost> = emptyList(),
-    isLoading: Boolean = false,
-    errorMessage: String? = null,
-    onQueryChange: (SearchQuery) -> Unit = {},
-    onRetry: () -> Unit = {}
+    postViewModel: PostViewModel
 ) {
     var keyword by rememberSaveable { mutableStateOf("") }
     var place by rememberSaveable { mutableStateOf(PlaceScope.ALL) }
@@ -63,14 +60,57 @@ fun SearchScreen(
 
     val focusManager = LocalFocusManager.current
 
-    LaunchedEffect(keyword, place, category, sort) {
-        onQueryChange(
-            SearchQuery(
-                keyword = keyword.trim(),
-                place = place,
-                category = category,
-                sort = sort
-            )
+    // Firebase 게시물 조회
+    val searchResults by postViewModel.searchResults.collectAsState()
+
+    val errorMessage by postViewModel.queryError.collectAsState()
+
+    val isLoading by postViewModel.isPostsLoading.collectAsState()
+
+// 검색 화면에 진입하면 게시물 조회
+    LaunchedEffect(Unit) {
+        postViewModel.loadPosts()
+    }
+
+// 검색어가 변경되면 검색 결과 갱신
+    LaunchedEffect(keyword) {
+        postViewModel.searchPosts(keyword)
+    }
+
+// 장소 및 카테고리 필터링
+    val filteredPosts = searchResults.filter { post ->
+
+        val placeMatch =
+            place == PlaceScope.ALL ||
+                    post.place == place.serverValue
+
+        val categoryMatch =
+            category == ItemCategory.ALL ||
+                    post.category == category.serverValue
+
+        placeMatch && categoryMatch
+    }
+
+// 최신순, 오래된순 정렬
+    val sortedPosts = when (sort) {
+        SearchSort.LATEST ->
+            filteredPosts.sortedByDescending { it.createdAt }
+
+        SearchSort.OLDEST ->
+            filteredPosts.sortedBy { it.createdAt }
+    }
+
+// Post를 기존 HomePostCard에서 사용할 수 있도록 변환
+    val posts = sortedPosts.map { post ->
+        HomePost(
+            id = post.id,
+            type = com.whery.app.ui.home.PostType.valueOf(
+                post.type.name
+            ),
+            title = post.title,
+            locationName = post.locationName,
+            time = post.createdAt,
+            thumbnailUrl = post.imageUrls.firstOrNull()
         )
     }
 
@@ -191,11 +231,11 @@ fun SearchScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = errorMessage,
+                            text = errorMessage ?: "게시물 조회에 실패했씁니다.",
                             color = SearchGray
                         )
 
-                        TextButton(onClick = onRetry) {
+                        TextButton(onClick = {postViewModel.loadPosts()}) {
                             Text("다시 시도")
                         }
                     }

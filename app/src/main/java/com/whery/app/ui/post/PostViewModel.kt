@@ -41,6 +41,9 @@ class PostViewModel(
     // 조회 오류
     private val _queryError = MutableStateFlow<String?>(null)
     val queryError = _queryError.asStateFlow()
+    // 게시물 목록 조회 상태
+    private val _isPostsLoading = MutableStateFlow(true)
+    val isPostsLoading = _isPostsLoading.asStateFlow()
 
     private var observeJob: Job? = null
     private var detailJob: Job? = null
@@ -79,13 +82,18 @@ class PostViewModel(
 
         if (observeJob?.isActive == true) return
 
+        _isPostsLoading.value = true
+        _queryError.value = null
+
         observeJob = viewModelScope.launch {
             try {
-                _queryError.value = null
-
                 repository.observePosts().collect { postList ->
+
                     _posts.value = postList
+
                     searchPosts(currentKeyword)
+
+                    _isPostsLoading.value = false
                 }
 
             } catch (e: CancellationException) {
@@ -94,6 +102,9 @@ class PostViewModel(
             } catch (e: Exception) {
                 _queryError.value = e.message
                     ?: "게시물 조회에 실패했습니다."
+
+            } finally {
+                _isPostsLoading.value = false
             }
         }
     }
