@@ -1,9 +1,11 @@
 package com.whery.app.data.repository
 
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.whery.app.data.model.Post
 import com.whery.app.data.model.PostStatus
+import com.whery.app.data.model.PostType
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -11,13 +13,25 @@ import kotlinx.coroutines.tasks.await
 
 class FirebaseWheryRepository(
     private val fallback: WheryRepository
+
 ) : WheryRepository by fallback {
 
     private val db = FirebaseFirestore.getInstance()
     private val posts = db.collection("posts")
+    private val auth = FirebaseAuth.getInstance()
 
     // 게시물 등록
     override suspend fun createPost(post: Post): String {
+
+        val user = auth.currentUser
+
+        if(post.type == PostType.LOST &&
+            (user == null || user.isAnonymous)
+        ) {
+            throw IllegalStateException(
+                "분실물을 등록하려면 로그인이 필요합니다."
+            )
+        }
 
         val document = posts.document()
 
