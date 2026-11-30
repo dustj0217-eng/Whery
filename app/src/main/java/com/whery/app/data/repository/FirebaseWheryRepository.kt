@@ -1,6 +1,7 @@
 package com.whery.app.data.repository
 
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.whery.app.data.model.Post
@@ -20,6 +21,37 @@ class FirebaseWheryRepository(
     private val posts = db.collection("posts")
     private val auth = FirebaseAuth.getInstance()
 
+    // Google 로그인
+    override suspend fun signInWithGoogle(idToken: String) {
+        val credential = GoogleAuthProvider.getCredential(
+            idToken,
+            null
+        )
+
+        auth.signInWithCredential(credential).await()
+    }
+
+    // 로그아웃
+    override fun signOut() {
+        auth.signOut()
+    }
+
+    // 로그인 상태 실시간 확인
+    override fun observeAuthState(): Flow<Boolean> = callbackFlow {
+
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            val user = firebaseAuth.currentUser
+
+            trySend(user != null && !user.isAnonymous)
+        }
+
+        auth.addAuthStateListener(listener)
+
+        awaitClose {
+            auth.removeAuthStateListener(listener)
+        }
+    }
+
     // 게시물 등록
     override suspend fun createPost(post: Post): String {
 
@@ -37,7 +69,7 @@ class FirebaseWheryRepository(
 
         val newPost = post.copy(
             id = document.id,
-            authorId = "",
+            authorId = user?.uid ?: "",
             createdAt = System.currentTimeMillis(),
             status = PostStatus.ACTIVE
         )

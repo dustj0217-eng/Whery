@@ -39,4 +39,11 @@ interface WheryRepository {
     suspend fun leaveRoom(roomId: String)
     suspend fun updateNotificationPreference(enabled: Boolean)
     suspend fun completePost(postId: String)
+
+    // 로그인 관련 함수
+    suspend fun signInWithGoogle(idToken: String)
+
+    fun signOut()
+
+    fun observeAuthState(): Flow<Boolean>
 }

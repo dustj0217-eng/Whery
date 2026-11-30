@@ -2,6 +2,7 @@ package com.whery.app.navigation
 
 object Routes {
     const val HOME = "home"
+    const val LOGIN = "login"
     const val SEARCH = "search"
     const val POST = "post/{type}"
     const val DETAIL = "detail/{postId}"

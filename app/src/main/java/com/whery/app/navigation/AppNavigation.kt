@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -32,6 +33,8 @@ import com.whery.app.ui.post.PostScreen
 import com.whery.app.ui.detail.DetailScreen
 import com.whery.app.ui.chat.ChatListScreen
 import com.whery.app.ui.chat.ChatRoomScreen
+import com.whery.app.ui.login.LoginScreen
+import com.whery.app.ui.login.LoginViewModel
 import com.whery.app.ui.mypage.MyPageScreen
 import com.whery.app.ui.post.PostViewModel
 
@@ -56,6 +59,17 @@ fun AppNavigation() {
             }
         }
     )
+    val loginViewModel: LoginViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                LoginViewModel(
+                    repository = firebaseRepository
+                )
+            }
+        }
+    )
+
+    val loginState by loginViewModel.uiState.collectAsState()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -191,10 +205,26 @@ fun AppNavigation() {
             startDestination = Routes.HOME,
             modifier = Modifier.padding(innerPadding)
         ) {
+            composable(Routes.LOGIN) {
+                LoginScreen(
+                    loginViewModel = loginViewModel,
+                    onLoginSuccess = {
+                        navController.popBackStack()
+                    },
+                    onBack = {
+                        navController.popBackStack()
+                    }
+                )
+            }
             composable(Routes.HOME) {
                 HomeScreen(
+                    postViewModel = postViewModel,
                     onLostClick = {
-                        navController.navigate(Routes.post("LOST"))
+                        if (loginState.isLoggedIn) {
+                            navController.navigate(Routes.post("LOST"))
+                        } else {
+                            navController.navigate(Routes.LOGIN)
+                        }
                     },
                     onFindClick = {
                         navController.navigate(Routes.post("FOUND"))
@@ -214,6 +244,7 @@ fun AppNavigation() {
             // 검색
             composable(Routes.SEARCH) {
                 SearchScreen(
+                    postViewModel = postViewModel,
                     onPostClick = { postId ->
                         navController.navigate(
                             Routes.detail(postId)

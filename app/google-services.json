@@ -12,7 +12,20 @@
           "package_name": "com.whery.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "379629135796-8254um9ui88rcpb4967vn2i3oetthp1p.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.whery.app",
+            "certificate_hash": "3deaec035db7ff60ce9185d1a0fef94e5a28d1f7"
+          }
+        },
+        {
+          "client_id": "379629135796-cfsm9apviboc8mlp53ft88u8qvod3p5e.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyB--iD_iV1x4P9WwNbD097doZwpy99vcvU"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "379629135796-cfsm9apviboc8mlp53ft88u8qvod3p5e.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
