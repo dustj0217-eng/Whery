@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -33,6 +34,7 @@ import com.whery.app.ui.post.PostScreen
 import com.whery.app.ui.detail.DetailScreen
 import com.whery.app.ui.chat.ChatListScreen
 import com.whery.app.ui.chat.ChatRoomScreen
+import com.whery.app.ui.detail.DetailPost
 import com.whery.app.ui.login.LoginScreen
 import com.whery.app.ui.login.LoginViewModel
 import com.whery.app.ui.mypage.MyPageScreen
@@ -298,8 +300,68 @@ fun AppNavigation() {
                 val postId = entry.arguments
                     ?.getString("postId") ?: ""
 
+                val selectedPost by postViewModel.selectedPost.collectAsState()
+
+                val errorMessage by postViewModel.queryError.collectAsState()
+
+                // Firebase에서 해당 게시물 조회
+                LaunchedEffect(postId) {
+                    postViewModel.loadPost(postId)
+                }
+
+                // Post 데이터를 DetailPost로 변환
+                val detailPost = selectedPost
+                    ?.takeIf { it.id == postId }
+                    ?.let { post ->
+                        DetailPost(
+                            id = post.id,
+                            type = post.type,
+                            title = post.title,
+                            authorName = if (post.authorId.isBlank()) {
+                                "익명 사용자"
+                            } else {
+                                "어디갔지 사용자"
+                            },
+                            isStudentVerified = false,
+                            locationName = listOf(
+                                post.locationName,
+                                post.detailLocation
+                            ).filter { it.isNotBlank() }
+                                .joinToString(" · "),
+                            occurredAtText = "${post.date} ${post.time}".trim(),
+                            relativeTimeText = "",
+                            description = post.description,
+                            tags = post.tags,
+                            categoryName = when (post.category) {
+                                "audio" -> "에어팟·이어폰"
+                                "card" -> "카드"
+                                "id" -> "학생증·신분증"
+                                "wallet" -> "지갑"
+                                "umbrella" -> "우산"
+                                "charge" -> "충전기"
+                                "tumbler" -> "텀블러"
+                                "bag" -> "가방"
+                                "key" -> "열쇠"
+                                "electronics" -> "전자기기"
+                                "other" -> post.customCategory.ifBlank { "기타" }
+                                else -> post.category
+                            },
+                            placeScopeName = when (post.place) {
+                                "campus" -> "학교"
+                                "out_campus" -> "학교 외"
+                                else -> post.place
+                            }
+                        )
+                    }
+
                 DetailScreen(
                     postId = postId,
+                    post = detailPost,
+                    isLoading = detailPost == null && errorMessage == null,
+                    errorMessage = errorMessage,
+                    onRetry = {
+                        postViewModel.loadPost(postId)
+                    },
                     onBack = {
                         navController.popBackStack()
                     },
