@@ -14,33 +14,36 @@ enum class MessageDeliveryStatus {
 }
 
 data class LinkedPost(
-    val id: String,
-    val title: String,
-    val location: String,
-    val type: PostType,
+    val id: String = "",
+    val title: String = "",
+    val location: String = "",
+    val type: PostType = PostType.LOST,
     val status: PostStatus = PostStatus.ACTIVE
 )
 
 data class ChatRoom(
-    val id: String,
-    val participantId: String,
-    val participantName: String,
-    val participantOnline: Boolean,
-    val post: LinkedPost,
-    val lastMessagePreview: String,
-    val lastMessageAt: Long,
-    val unreadCount: Int
+    val id: String = "",
+    val participantId: String = "",
+    val participantName: String = "",
+    val participantOnline: Boolean = false,
+    val post: LinkedPost = LinkedPost(),
+    val lastMessagePreview: String = "",
+    val lastMessageAt: Long = 0L,
+    val unreadCount: Int = 0,
+
+    // 추가
+    val participantIds: List<String> = emptyList()
 )
 
 data class ChatMessage(
-    val id: String,
-    val roomId: String,
-    val senderId: String,
+    val id: String = "",
+    val roomId: String = "",
+    val senderId: String = "",
     val text: String? = null,
-    /** content:// Uri in demo; HTTPS object-storage URL once uploaded by the backend. */
     val imageUrl: String? = null,
-    val sentAt: Long,
-    val deliveryStatus: MessageDeliveryStatus = MessageDeliveryStatus.SENT
+    val sentAt: Long = 0L,
+    val deliveryStatus: MessageDeliveryStatus =
+        MessageDeliveryStatus.SENT
 )
 
 data class MyProfile(

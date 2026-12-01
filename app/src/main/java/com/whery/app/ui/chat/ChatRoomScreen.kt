@@ -28,6 +28,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private data class RoomInfo(
     val name: String,
@@ -38,7 +41,7 @@ private data class RoomInfo(
 )
 
 private data class RoomMessage(
-    val id: Int,
+    val id: String,
     val text: String = "",
     val mine: Boolean,
     val time: String,
@@ -48,6 +51,7 @@ private data class RoomMessage(
 @Composable
 fun ChatRoomScreen(
     chatId: String,
+    chatViewModel: ChatViewModel,
     onBack: () -> Unit,
     onPostClick: (String) -> Unit = {}
 ) {
@@ -56,54 +60,65 @@ fun ChatRoomScreen(
     val background = Color(0xFFFFFFFF)
     val myBubble = Color(0xFFE7EDFC)
 
-    val room = when (chatId) {
-        "test-chat-2" -> RoomInfo(
-            "박하늘", "파란색 체크카드",
-            "학생회관 1층", "test-post-2", "습득"
-        )
-        "test-chat-3" -> RoomInfo(
-            "정다은", "검정색 필통",
-            "도서관 2층", "test-post-3", "습득"
-        )
-        "test-chat-4" -> RoomInfo(
-            "이서연", "투명 카드지갑",
-            "순헌관 1층", "test-post-4", "분실"
-        )
-        else -> RoomInfo(
-            "김소연", "에어팟 프로 2세대",
-            "학생회관 1층 카페 앞", "test-post-1", "분실"
-        )
+    // Firebase 채팅방 목록
+    val rooms by chatViewModel.rooms.collectAsState()
+
+// ViewModel 상태
+    val isLoading by chatViewModel.isLoading.collectAsState()
+    val isSending by chatViewModel.isSending.collectAsState()
+    val errorMessage by chatViewModel.errorMessage.collectAsState()
+
+// 현재 채팅방 찾기
+    val currentRoom = rooms.find {
+        it.id == chatId
     }
+
+// 기존 UI 모델로 변환
+    val room = RoomInfo(
+        name = currentRoom?.participantName ?: "불러오는 중...",
+        item = currentRoom?.post?.title ?: "",
+        location = currentRoom?.post?.location ?: "",
+        postId = currentRoom?.post?.id ?: "",
+        type = currentRoom?.post?.type?.displayName ?: ""
+    )
 
     var input by remember(chatId) { mutableStateOf("") }
     var menuExpanded by remember { mutableStateOf(false) }
 
-    val messages = remember(chatId) {
-        val initial = when (chatId) {
-            "test-chat-2" -> listOf(
-                RoomMessage(1, "안녕하세요. 체크카드를 주우셨나요?", true, "12:40"),
-                RoomMessage(2, "네, 학생회관에서 발견했어요.", false, "12:43"),
-                RoomMessage(3, "학생회관에 맡겨두었습니다.", false, "12:47")
-            )
-            "test-chat-3" -> listOf(
-                RoomMessage(1, "검정색 필통 주인이신가요?", false, "16:20"),
-                RoomMessage(2, "네, 맞는 것 같아요!", true, "16:22"),
-                RoomMessage(3, "혹시 사진도 확인 가능할까요?", false, "16:25")
-            )
-            "test-chat-4" -> listOf(
-                RoomMessage(1, "카드지갑을 찾으셨나요?", false, "13:10"),
-                RoomMessage(2, "네, 제 지갑인 것 같아요.", true, "13:12"),
-                RoomMessage(3, "정말 감사합니다!", false, "13:15")
-            )
-            else -> listOf(
-                RoomMessage(1, "안녕하세요! 에어팟 때문에 연락드렸어요.", false, "14:10"),
-                RoomMessage(2, "혹시 어디에서 발견하셨나요?", true, "14:11"),
-                RoomMessage(3, "학생회관 1층 카페 앞이요.", false, "14:15"),
-                RoomMessage(4, "제 에어팟인 것 같아요!", true, "14:16"),
-                RoomMessage(5, "네, 제가 가지고 있어요!", false, "14:18")
+    // Firebase 실시간 메시지 목록
+    val firebaseMessages by
+    chatViewModel.messages.collectAsState()
+
+// 현재 로그인한 사용자
+    val myId = chatViewModel.currentUserId
+
+// 기존 UI 모델로 변환
+    val messages = firebaseMessages
+        .filter { it.roomId == chatId }
+        .map { message ->
+
+            RoomMessage(
+                id = message.id,
+                text = message.text ?: "",
+                mine = message.senderId == myId,
+                time = SimpleDateFormat(
+                    "HH:mm",
+                    Locale.KOREAN
+                ).format(Date(message.sentAt)),
+                imageUri = null
             )
         }
-        mutableStateListOf<RoomMessage>().apply { addAll(initial) }
+
+// 채팅방 입장 시 메시지 조회 시작
+    LaunchedEffect(chatId) {
+        chatViewModel.loadMessages(chatId)
+    }
+
+// 채팅방을 벗어날 때 조회 종료
+    DisposableEffect(chatId) {
+        onDispose {
+            chatViewModel.stopObservingMessages(chatId)
+        }
     }
 
     val listState = rememberLazyListState()
@@ -111,21 +126,6 @@ fun ChatRoomScreen(
     LaunchedEffect(chatId, messages.size) {
         if (messages.isNotEmpty()) {
             listState.scrollToItem(messages.size)
-        }
-    }
-
-    val imagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        if (uri != null) {
-            messages.add(
-                RoomMessage(
-                    id = (messages.maxOfOrNull { it.id } ?: 0) + 1,
-                    mine = true,
-                    time = "방금",
-                    imageUri = uri
-                )
-            )
         }
     }
 
@@ -162,10 +162,14 @@ fun ChatRoomScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = ink
                 )
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null,
-                        tint = Color(0xFF3865FF), modifier = Modifier.size(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        Icons.Default.CheckCircle, contentDescription = null,
+                        tint = Color(0xFF3865FF), modifier = Modifier.size(12.dp)
+                    )
                     Text("재학생 인증", fontSize = 11.sp, color = muted)
                 }
             }
@@ -196,34 +200,48 @@ fun ChatRoomScreen(
 
         HorizontalDivider(color = Color(0xFFECEEF1))
         Row(
-            modifier = Modifier.fillMaxWidth().background(Color.White)
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White)
                 .clickable { onPostClick(room.postId) }
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Inventory2, contentDescription = null,
-                tint = muted, modifier = Modifier.size(20.dp))
+            Icon(
+                Icons.Default.Inventory2, contentDescription = null,
+                tint = muted, modifier = Modifier.size(20.dp)
+            )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(room.type, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                        color = if (room.type == "분실") Color(0xFF3865FF) else Color(0xFF198D68))
+                    Text(
+                        room.type, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                        color = if (room.type == "분실") Color(0xFF3865FF) else Color(0xFF198D68)
+                    )
                     Spacer(Modifier.width(8.dp))
-                    Text(room.item, modifier = Modifier.weight(1f), fontSize = 14.sp,
+                    Text(
+                        room.item, modifier = Modifier.weight(1f), fontSize = 14.sp,
                         fontWeight = FontWeight.Medium, color = ink,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
                 }
-                Text(room.location, fontSize = 12.sp, color = muted,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    room.location, fontSize = 12.sp, color = muted,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
             }
             Spacer(Modifier.width(8.dp))
-            Icon(Icons.Default.ChevronRight, contentDescription = "게시글 보기",
-                tint = muted, modifier = Modifier.size(18.dp))
+            Icon(
+                Icons.Default.ChevronRight, contentDescription = "게시글 보기",
+                tint = muted, modifier = Modifier.size(18.dp)
+            )
         }
         HorizontalDivider(color = Color(0xFFECEEF1))
 
         // 대화 목록
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        BoxWithConstraints(Modifier
+            .weight(1f)
+            .fillMaxWidth()) {
             val bubbleMaxWidth = (maxWidth * 0.65f).coerceAtMost(420.dp)
             LazyColumn(
                 state = listState,
@@ -237,7 +255,12 @@ fun ChatRoomScreen(
                 )
             ) {
                 item {
-                    Box(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text("오늘", fontSize = 12.sp, color = muted)
                     }
                 }
@@ -381,7 +404,8 @@ fun ChatRoomScreen(
             verticalAlignment = Alignment.Bottom
         ) {
             IconButton(
-                onClick = { imagePicker.launch("image/*") },
+                onClick = {},
+                enabled = false,
                 modifier = Modifier.size(48.dp)
             ) {
                 Icon(
@@ -432,23 +456,33 @@ fun ChatRoomScreen(
                 onClick = {
                     val text = input.trim()
                     if (text.isNotEmpty()) {
-                        messages.add(
-                            RoomMessage(
-                                id = (messages.maxOfOrNull { it.id } ?: 0) + 1,
-                                text = text,
-                                mine = true,
-                                time = "방금"
-                            )
+                        chatViewModel.sendMessage(
+                            roomId = chatId,
+                            text = text,
+                            onSuccess = {
+                                if (input.trim() == text) {
+                                    input = ""
+                                }
+                            }
                         )
-                        input = ""
                     }
                 },
-                enabled = input.isNotBlank(),
+                enabled = input.isNotBlank() &&
+                        !isSending &&
+                        currentRoom != null &&
+                        myId.isNotBlank(),
+
                 modifier = Modifier.size(48.dp)
             ) {
-                Box(Modifier.size(36.dp).background(
-                    if (input.isNotBlank()) ink else Color(0xFFF0F1F3), RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(36.dp)
+                        .background(
+                            if (input.isNotBlank()) ink else Color(0xFFF0F1F3),
+                            RoundedCornerShape(8.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
                         Icons.Default.ArrowUpward,
                         contentDescription = "메시지 전송",

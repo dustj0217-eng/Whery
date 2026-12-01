@@ -25,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private data class ChatPreview(
     val id: String,
@@ -38,6 +41,7 @@ private data class ChatPreview(
 
 @Composable
 fun ChatListScreen(
+    chatViewModel: ChatViewModel,
     onChatClick: (String) -> Unit
 ) {
     val ink = Color(0xFF17191D)
@@ -48,25 +52,29 @@ fun ChatListScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var unreadOnly by rememberSaveable { mutableStateOf(false) }
 
-    // 임시 채팅 목록
-    val chats = remember {
-        listOf(
-            ChatPreview(
-                "test-chat-1", "김소연", "에어팟 프로 2세대",
-                "네, 제가 가지고 있어요!", "오후 2:18", 2, "분실"
-            ),
-            ChatPreview(
-                "test-chat-2", "박하늘", "파란색 체크카드",
-                "학생회관에 맡겨두었습니다.", "오후 12:47", 1, "습득"
-            ),
-            ChatPreview(
-                "test-chat-3", "정다은", "검정색 필통",
-                "혹시 사진도 확인 가능할까요?", "어제", 0, "습득"
-            ),
-            ChatPreview(
-                "test-chat-4", "이서연", "투명 카드지갑",
-                "정말 감사합니다!", "월요일", 0, "분실"
-            )
+    // Firebase 실시간 채팅방 목록
+    val rooms by chatViewModel.rooms.collectAsState()
+
+// ChatRoom을 기존 UI 모델인 ChatPreview로 변환
+    val chats = rooms.map { room ->
+
+        ChatPreview(
+            id = room.id,
+            name = room.participantName,
+            item = room.post.title,
+            message = room.lastMessagePreview.ifBlank {
+                "대화를 시작해 보세요."
+            },
+            time = if (room.lastMessageAt > 0L) {
+                SimpleDateFormat(
+                    "a h:mm",
+                    Locale.KOREAN
+                ).format(Date(room.lastMessageAt))
+            } else {
+                ""
+            },
+            unread = room.unreadCount,
+            type = room.post.type.displayName
         )
     }
 

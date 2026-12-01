@@ -2,13 +2,22 @@ package com.whery.app.data.repository
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
+import com.whery.app.data.model.ChatMessage
+import com.whery.app.data.model.ChatRoom
+import com.whery.app.data.model.LinkedPost
+import com.whery.app.data.model.MessageDeliveryStatus
 import com.whery.app.data.model.Post
 import com.whery.app.data.model.PostStatus
 import com.whery.app.data.model.PostType
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
@@ -20,6 +29,17 @@ class FirebaseWheryRepository(
     private val db = FirebaseFirestore.getInstance()
     private val posts = db.collection("posts")
     private val auth = FirebaseAuth.getInstance()
+    private val chatRooms = db.collection("chatRooms")
+
+    // 실제 채팅방 목록 상태
+    private val _rooms =
+        MutableStateFlow<List<ChatRoom>>(emptyList())
+
+    override val rooms: StateFlow<List<ChatRoom>> =
+        _rooms.asStateFlow()
+
+    // 실시간 채팅방 조회 리스너
+    private var roomsListener: ListenerRegistration? = null
 
     // Google 로그인
     override suspend fun signInWithGoogle(idToken: String) {
@@ -57,7 +77,7 @@ class FirebaseWheryRepository(
 
         val user = auth.currentUser
 
-        if(post.type == PostType.LOST &&
+        if (post.type == PostType.LOST &&
             (user == null || user.isAnonymous)
         ) {
             throw IllegalStateException(
@@ -115,5 +135,322 @@ class FirebaseWheryRepository(
 
         return document.toObject(Post::class.java)
             ?.copy(id = document.id)
+    }
+
+
+    // 게시물 기반 1:1 채팅방 생성 및 조회
+    override suspend fun openChatForPost(postId: String): String {
+
+        val user = auth.currentUser
+
+        // 로그인 여부 확인
+        if (user == null || user.isAnonymous) {
+            throw IllegalStateException(
+                "채팅하려면 로그인이 필요합니다."
+            )
+        }
+
+        val myId = user.uid
+
+        // 게시물 조회
+        val post = getPost(postId)
+            ?: throw IllegalStateException(
+                "게시물이 존재하지 않습니다."
+            )
+
+        val authorId = post.authorId
+
+        // 작성자 정보 확인
+        if (authorId.isBlank()) {
+            throw IllegalStateException(
+                "작성자 정보가 없어 채팅할 수 없습니다."
+            )
+        }
+
+        // 본인 게시물인지 확인
+        if (myId == authorId) {
+            throw IllegalStateException(
+                "본인의 게시물에서는 채팅할 수 없습니다."
+            )
+        }
+
+        // 채팅 참여자
+        val participantIds = listOf(myId, authorId).sorted()
+
+        // 동일 게시물, 동일 참여자는 동일 채팅방 사용
+        val roomId = "${postId}_${participantIds.joinToString("_")}"
+
+        val roomDocument = chatRooms.document(roomId)
+
+        // 채팅방 중복 생성 방지
+        db.runTransaction { transaction ->
+
+            val snapshot = transaction.get(roomDocument)
+
+            if (!snapshot.exists()) {
+
+                val roomData = mapOf(
+                    "id" to roomId,
+                    "postId" to postId,
+                    "participantIds" to participantIds,
+
+                    "post" to LinkedPost(
+                        id = post.id,
+                        title = post.title,
+                        location = post.locationName,
+                        type = post.type,
+                        status = post.status
+                    ),
+
+                    "lastMessagePreview" to "",
+                    "lastMessageAt" to 0L,
+                    "createdAt" to System.currentTimeMillis(),
+
+                    "unreadCounts" to mapOf(
+                        myId to 0,
+                        authorId to 0
+                    )
+                )
+
+                transaction.set(roomDocument, roomData)
+            }
+        }.await()
+
+        return roomId
+    }
+
+    // 채팅 메시지 실시간 조회
+    override fun observeMessages(
+        roomId: String
+    ): Flow<List<ChatMessage>> = callbackFlow {
+
+        val listener = chatRooms
+            .document(roomId)
+            .collection("messages")
+            .orderBy("sentAt", Query.Direction.ASCENDING)
+            .addSnapshotListener { snapshot, error ->
+
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+
+                val messages = snapshot?.documents
+                    ?.mapNotNull { document ->
+                        document.toObject(ChatMessage::class.java)
+                            ?.copy(
+                                id = document.id,
+                                roomId = roomId
+                            )
+                    } ?: emptyList()
+
+                trySend(messages)
+            }
+
+        awaitClose {
+            listener.remove()
+        }
+    }
+
+    // 텍스트 메시지 전송
+    override suspend fun sendTextMessage(
+        roomId: String,
+        text: String
+    ) {
+
+        val user = auth.currentUser
+
+        if (user == null || user.isAnonymous) {
+            throw IllegalStateException(
+                "로그인이 필요합니다."
+            )
+        }
+
+        val myId = user.uid
+        val messageText = text.trim()
+
+        // 빈 메시지 전송 방지
+        if (messageText.isBlank()) return
+
+        val roomDocument = chatRooms.document(roomId)
+
+        val messageDocument = roomDocument
+            .collection("messages")
+            .document()
+
+        val sentAt = System.currentTimeMillis()
+
+        val message = ChatMessage(
+            id = messageDocument.id,
+            roomId = roomId,
+            senderId = myId,
+            text = messageText,
+            imageUrl = null,
+            sentAt = sentAt,
+            deliveryStatus = MessageDeliveryStatus.SENT
+        )
+
+        db.runTransaction { transaction ->
+
+            val roomSnapshot = transaction.get(roomDocument)
+
+            if (!roomSnapshot.exists()) {
+                throw IllegalStateException(
+                    "채팅방이 존재하지 않습니다."
+                )
+            }
+
+            val participantIds =
+                (roomSnapshot.get("participantIds") as? List<*>)
+                    ?.filterIsInstance<String>()
+                    ?: emptyList()
+
+            // 채팅방 참여자 확인
+            if (participantIds.size != 2 ||
+                myId !in participantIds
+            ) {
+                throw IllegalStateException(
+                    "채팅방 접근 권한이 없습니다."
+                )
+            }
+
+            val otherId = participantIds.firstOrNull {
+                it != myId
+            } ?: throw IllegalStateException(
+                "채팅 상대방이 존재하지 않습니다."
+            )
+
+            // 메시지 저장
+            transaction.set(messageDocument, message)
+
+            // 채팅방 마지막 메시지 정보 갱신
+            transaction.update(
+                roomDocument,
+                mapOf(
+                    "lastMessagePreview" to messageText,
+                    "lastMessageAt" to sentAt,
+                    "unreadCounts.$otherId" to
+                            FieldValue.increment(1L)
+                )
+            )
+
+        }.await()
+    }
+
+    // 로그인한 사용자의 채팅방 실시간 조회
+    private fun observeChatRooms() {
+
+        // 기존 리스너 제거
+        roomsListener?.remove()
+        roomsListener = null
+
+        // 기존 사용자의 채팅 목록 초기화
+        _rooms.value = emptyList()
+
+        val user = auth.currentUser ?: return
+
+        if (user.isAnonymous) return
+
+        val myId = user.uid
+
+        roomsListener = chatRooms
+            .whereArrayContains("participantIds", myId)
+            .addSnapshotListener { snapshot, error ->
+
+                if (auth.currentUser?.uid != myId) {
+                    return@addSnapshotListener
+                }
+
+                if (error != null) {
+                    _rooms.value = emptyList()
+                    return@addSnapshotListener
+                }
+
+                val roomList = snapshot?.documents
+                    ?.mapNotNull { document ->
+
+                        val participantIds =
+                            (document.get("participantIds") as? List<*>)
+                                ?.filterIsInstance<String>()
+                                ?: emptyList()
+
+                        val otherId = participantIds.firstOrNull {
+                            it != myId
+                        } ?: return@mapNotNull null
+
+                        val linkedPost = document
+                            .get("post", LinkedPost::class.java)
+                            ?: return@mapNotNull null
+
+                        val unreadCounts =
+                            document.get("unreadCounts") as? Map<*, *>
+
+                        val unreadCount =
+                            (unreadCounts?.get(myId) as? Number)
+                                ?.toInt() ?: 0
+
+                        ChatRoom(
+                            id = document.id,
+                            participantId = otherId,
+                            participantName = "어디갔지 사용자",
+                            participantOnline = false,
+                            post = linkedPost,
+                            lastMessagePreview =
+                                document.getString("lastMessagePreview")
+                                    ?: "",
+                            lastMessageAt =
+                                document.getLong("lastMessageAt")
+                                    ?: 0L,
+                            unreadCount = unreadCount
+                        )
+                    } ?: emptyList()
+
+                _rooms.value = roomList.sortedByDescending {
+                    it.lastMessageAt
+                }
+            }
+    }
+
+    // 채팅방 읽음 처리
+    override suspend fun markRoomAsRead(roomId: String) {
+
+        val user = auth.currentUser ?: return
+
+        if (user.isAnonymous) return
+
+        val myId = user.uid
+
+        val roomDocument = chatRooms.document(roomId)
+
+        db.runTransaction { transaction ->
+
+            val snapshot = transaction.get(roomDocument)
+
+            if (!snapshot.exists()) {
+                throw IllegalStateException(
+                    "채팅방이 존재하지 않습니다."
+                )
+            }
+
+            val participantIds =
+                (snapshot.get("participantIds") as? List<*>)
+                    ?.filterIsInstance<String>()
+                    ?: emptyList()
+
+            // 채팅방 참여자 확인
+            if (myId !in participantIds) {
+                throw IllegalStateException(
+                    "채팅방 접근 권한이 없습니다."
+                )
+            }
+
+            // 현재 사용자의 읽지 않은 메시지 개수 초기화
+            transaction.update(
+                roomDocument,
+                "unreadCounts.$myId",
+                0L
+            )
+
+        }.await()
     }
 }
