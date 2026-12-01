@@ -20,6 +20,7 @@ class FakeWheryRepository : WheryRepository {
     private val lock = Mutex()
     private val now = System.currentTimeMillis()
     private fun minutesAgo(value: Long) = now - value * 60_000L
+    private val _isLoggedIn = MutableStateFlow(false)
 
     private val postAirPods = LinkedPost("post-001", "에어팟 프로 2세대", "명신관 · 3층 308호 앞", PostType.LOST)
     private val postCard = LinkedPost("post-002", "파란색 체크카드", "학생회관 · 1층", PostType.FOUND)
@@ -160,5 +161,20 @@ class FakeWheryRepository : WheryRepository {
 
     override suspend fun getPost(postId: String): Post? {
         return null
+    }
+
+    // 테스트용 Google 로그인
+    override suspend fun signInWithGoogle(idToken: String) {
+        _isLoggedIn.value = true
+    }
+
+    // 테스트용 로그아웃
+    override fun signOut() {
+        _isLoggedIn.value = false
+    }
+
+    // 테스트용 로그인 상태 조회
+    override fun observeAuthState(): Flow<Boolean> {
+        return _isLoggedIn
     }
 }
