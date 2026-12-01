@@ -41,6 +41,9 @@ import com.whery.app.ui.mypage.MyPageScreen
 import com.whery.app.ui.post.PostViewModel
 import android.app.Application
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModel
+import com.whery.app.ui.chat.ChatViewModel
+import androidx.lifecycle.ViewModelProvider
 
 @Composable
 fun AppNavigation() {
@@ -72,6 +75,16 @@ fun AppNavigation() {
         factory = viewModelFactory {
             initializer {
                 LoginViewModel(
+                    repository = firebaseRepository
+                )
+            }
+        }
+    )
+
+    val chatViewModel: ChatViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                ChatViewModel(
                     repository = firebaseRepository
                 )
             }
@@ -373,22 +386,40 @@ fun AppNavigation() {
                         navController.popBackStack()
                     },
                     onChatClick = {
-                        navController.navigate(
-                            Routes.chatRoom("test-chat-1")
-                        )
+                        chatViewModel.openChatForPost(postId) { roomId ->
+                            navController.navigate(
+                                Routes.chatRoom(roomId)
+                            )
+                        }
                     }
                 )
             }
 
             // 채팅 목록
+            // 채팅 목록
             composable(Routes.CHAT_LIST) {
-                ChatListScreen(
-                    onChatClick = { chatId ->
-                        navController.navigate(
-                            Routes.chatRoom(chatId)
-                        )
+
+                if (loginState.isLoggedIn) {
+
+                    ChatListScreen(
+                        chatViewModel = chatViewModel,
+                        onChatClick = { roomId ->
+                            navController.navigate(
+                                Routes.chatRoom(roomId)
+                            )
+                        }
+                    )
+
+                } else {
+
+                    LaunchedEffect(Unit) {
+                        navController.navigate(Routes.LOGIN) {
+                            popUpTo(Routes.CHAT_LIST) {
+                                inclusive = true
+                            }
+                        }
                     }
-                )
+                }
             }
 
             // 개별 채팅
@@ -406,6 +437,7 @@ fun AppNavigation() {
 
                 ChatRoomScreen(
                     chatId = chatId,
+                    chatViewModel = chatViewModel,
                     onBack = {
                         navController.popBackStack()
                     },
