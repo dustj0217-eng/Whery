@@ -44,6 +44,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import com.whery.app.ui.chat.ChatViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.whery.app.ui.notification.NotificationScreen
+import com.whery.app.ui.notification.NotificationViewModel
 
 @Composable
 fun AppNavigation() {
@@ -91,8 +93,19 @@ fun AppNavigation() {
         }
     )
 
-    val loginState by loginViewModel.uiState.collectAsState()
+    val notificationViewModel: NotificationViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer {
+                NotificationViewModel(
+                    repository = firebaseRepository
+                )
+            }
+        }
+    )
 
+    val loginState by loginViewModel.uiState.collectAsState()
+    val unreadNotificationCount by notificationViewModel
+        .unreadCount.collectAsState()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -241,6 +254,7 @@ fun AppNavigation() {
             composable(Routes.HOME) {
                 HomeScreen(
                     postViewModel = postViewModel,
+                    unreadNotificationCount = unreadNotificationCount,
                     onLostClick = {
                         if (loginState.isLoggedIn) {
                             navController.navigate(Routes.post("LOST"))
@@ -255,12 +269,53 @@ fun AppNavigation() {
                         navController.navigate(Routes.SEARCH)
                     },
                     onNotificationClick = {
-                        // TODO: 알림 화면 경로가 추가되면 연결
+                        if (loginState.isLoggedIn) {
+                            navController.navigate(Routes.NOTIFICATION)
+                        } else {
+                            navController.navigate(Routes.LOGIN)
+                        }
                     },
                     onDetailClick = { postId ->
                         navController.navigate(Routes.detail(postId))
                     }
                 )
+            }
+
+            // 알림 화면
+            composable(Routes.NOTIFICATION) {
+
+                if (loginState.isLoggedIn) {
+
+                    NotificationScreen(
+                        notificationViewModel = notificationViewModel,
+
+                        onBack = {
+                            navController.popBackStack()
+                        },
+
+                        onChatClick = { roomId ->
+                            navController.navigate(
+                                Routes.chatRoom(roomId)
+                            )
+                        },
+
+                        onPostClick = { postId ->
+                            navController.navigate(
+                                Routes.detail(postId)
+                            )
+                        }
+                    )
+
+                } else {
+
+                    LaunchedEffect(Unit) {
+                        navController.navigate(Routes.LOGIN) {
+                            popUpTo(Routes.NOTIFICATION) {
+                                inclusive = true
+                            }
+                        }
+                    }
+                }
             }
 
             // 검색

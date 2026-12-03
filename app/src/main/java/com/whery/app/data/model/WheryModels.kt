@@ -92,3 +92,22 @@ data class Post(
     val createdAt: Long = 0L,
     val chatCount: Int = 0
 )
+
+// 알림 종류
+enum class NotificationType {
+    CHAT,
+    LOST_ITEM
+}
+
+// 알림 데이터
+data class WheryNotification(
+    val id: String = "",
+    val type: NotificationType = NotificationType.CHAT,
+    val title: String = "",
+    val message: String = "",
+    val senderId: String = "",
+    val roomId: String = "",
+    val postId: String = "",
+    val isRead: Boolean = false,
+    val createdAt: Long = 0L
+)

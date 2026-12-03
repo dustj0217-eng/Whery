@@ -124,7 +124,7 @@ internal fun HomePostCard(
                                     DateUtils.FORMAT_SHOW_TIME
                         ),
                         modifier = Modifier.weight(1f),
-                        color = Color.LightGray,
+                        color = Color.Gray,
                         fontSize = 10.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis // ...
@@ -142,7 +142,7 @@ internal fun HomePostCard(
 
                 Text(
                     text = post.locationName,
-                    color = Color.LightGray,
+                    color = Color.Gray,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
