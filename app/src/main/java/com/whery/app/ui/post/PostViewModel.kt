@@ -4,6 +4,7 @@ package com.whery.app.ui.post
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.whery.app.data.model.Post
+import com.google.firebase.auth.FirebaseAuth // FEATURE_AUTH
 import com.whery.app.data.repository.WheryRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -82,6 +83,13 @@ class PostViewModel(
 
         if (_uiState.value.isLoading) return
 
+        // FEATURE_AUTH [NEW]: Cloudinary에 사진을 전송하기 전에 로그인 여부 확인.
+        val authorId = FirebaseAuth.getInstance().currentUser
+            ?.takeUnless { it.isAnonymous }?.uid
+        if (authorId == null) {
+            _uiState.value = PostUiState(errorMessage = "게시물을 등록하려면 로그인이 필요합니다.")
+            return
+        }
         _uiState.value = PostUiState(isLoading = true)
 
         val selectedPhotos = photos.toList()
@@ -98,8 +106,13 @@ class PostViewModel(
                 val imageUrls = uploadPhotos(selectedPhotos)
 
                 // 게시물에 사진 URL 추가
+                // FEATURE_AUTH: 업로드 중 로그아웃/계정 변경 시 다른 계정으로 등록되지 않도록 차단.
+                check(FirebaseAuth.getInstance().currentUser?.takeUnless { it.isAnonymous }?.uid == authorId) {
+                    "로그인 계정이 변경되었습니다. 다시 등록해 주세요."
+                }
                 val finalPost = post.copy(
-                    imageUrls = post.imageUrls + imageUrls
+                    imageUrls = post.imageUrls + imageUrls,
+                    authorId = authorId
                 )
 
                 // Firestore에 게시물 저장

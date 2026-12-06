@@ -1,7 +1,6 @@
 package com.whery.app.data.repository
 
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -34,6 +33,8 @@ class FirebaseWheryRepository(
     private val posts = db.collection("posts")
     private val auth = FirebaseAuth.getInstance()
     private val chatRooms = db.collection("chatRooms")
+    // FEATURE_AUTH: 회원 전용 Repository. 기존 채팅 관련 필드/메서드는 유지.
+    val memberRepository = MemberRepository()
 
     private val users = db.collection("users")
 
@@ -47,19 +48,18 @@ class FirebaseWheryRepository(
     // 실시간 채팅방 조회 리스너
     private var roomsListener: ListenerRegistration? = null
 
-    // Google 로그인
+    // FEATURE_AUTH [CHANGED]: 기존 WheryRepository 인터페이스 호환용.
+    // 실제 로그인 화면은 memberRepository에서 인증/회원 준비 상태를 분리하여 처리.
     override suspend fun signInWithGoogle(idToken: String) {
-        val credential = GoogleAuthProvider.getCredential(
-            idToken,
-            null
-        )
-
-        auth.signInWithCredential(credential).await()
+        memberRepository.signInWithGoogle(idToken)
+        val uid = memberRepository.currentUserId ?: error("사용자 정보를 가져올 수 없습니다.")
+        memberRepository.ensureProfile(uid)
     }
 
     // 로그아웃
     override fun signOut() {
-        auth.signOut()
+        // FEATURE_AUTH: Firebase 세션 종료. 채팅 리스너 정책은 동료 작업에 맡김.
+        memberRepository.signOut()
     }
 
     // 로그인 상태 실시간 확인
@@ -83,19 +83,20 @@ class FirebaseWheryRepository(
 
         val user = auth.currentUser
 
-        if (post.type == PostType.LOST &&
-            (user == null || user.isAnonymous)
-        ) {
-            throw IllegalStateException(
-                "분실물을 등록하려면 로그인이 필요합니다."
-            )
+        // FEATURE_AUTH [CHANGED]: LOST/FOUND 모두 비익명 로그인 필수.
+        if (user == null || user.isAnonymous) {
+            throw IllegalStateException("게시물을 등록하려면 로그인이 필요합니다.")
+        }
+        // FEATURE_AUTH: 업로드 시작 시점의 계정과 저장 시점의 계정이 달라지면 차단.
+        require(post.authorId.isBlank() || post.authorId == user.uid) {
+            "로그인 계정이 변경되었습니다. 다시 등록해 주세요."
         }
 
         val document = posts.document()
 
         val newPost = post.copy(
             id = document.id,
-            authorId = user?.uid ?: "",
+            authorId = user.uid, // FEATURE_AUTH: 익명/빈 작성자 ID 신규 등록 금지
             createdAt = System.currentTimeMillis(),
             status = PostStatus.ACTIVE
         )
