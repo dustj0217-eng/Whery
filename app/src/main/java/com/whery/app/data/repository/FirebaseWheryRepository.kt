@@ -5,12 +5,15 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
 import com.whery.app.data.model.ChatMessage
 import com.whery.app.data.model.ChatRoom
 import com.whery.app.data.model.LinkedPost
 import com.whery.app.data.model.MessageDeliveryStatus
+import com.whery.app.data.model.NotificationType
 import com.whery.app.data.model.Post
 import com.whery.app.data.model.PostStatus
+import com.whery.app.data.model.WheryNotification
 import com.whery.app.data.model.PostType
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import kotlin.collections.mapNotNull
 
 class FirebaseWheryRepository(
     private val fallback: WheryRepository
@@ -31,6 +35,8 @@ class FirebaseWheryRepository(
     private val chatRooms = db.collection("chatRooms")
     // FEATURE_AUTH: 회원 전용 Repository. 기존 채팅 관련 필드/메서드는 유지.
     val memberRepository = MemberRepository()
+
+    private val users = db.collection("users")
 
     // 실제 채팅방 목록 상태
     private val _rooms =
@@ -321,8 +327,28 @@ class FirebaseWheryRepository(
                 "채팅 상대방이 존재하지 않습니다."
             )
 
+            // 상대방의 알림 저장 경로
+            val notificationDocument = users.document(otherId)
+                .collection("notifications")
+                .document(messageDocument.id)
+
+            // 채팅 알림 데이터 생성
+            val notification = WheryNotification(
+                id = notificationDocument.id,
+                type = NotificationType.CHAT,
+                title = "새로운 채팅이 도착했어요",
+                message = messageText,
+                senderId = myId,
+                roomId = roomId,
+                postId = roomSnapshot.getString("postId") ?: "",
+                isRead = false,
+                createdAt = sentAt
+            )
+
             // 메시지 저장
             transaction.set(messageDocument, message)
+            //상대방 알림 저장
+            transaction.set(notificationDocument, notification)
 
             // 채팅방 마지막 메시지 정보 갱신
             transaction.update(
@@ -453,5 +479,119 @@ class FirebaseWheryRepository(
             )
 
         }.await()
+    }
+
+    override suspend fun updateNotificationPreference(
+        enabled: Boolean
+    ) {
+        val user = auth.currentUser
+            ?: throw IllegalStateException("사용자 정보가 없습니다.")
+
+        users.document(user.uid)
+            .set(
+                mapOf("notificationsEnabled" to enabled),
+                SetOptions.merge()
+            )
+            .await()
+    }
+
+    override fun observeNotificationPreference(): Flow<Boolean> =
+        callbackFlow {
+            val user = auth.currentUser
+
+            if (user == null) {
+                close(IllegalStateException("사용자 정보가 없습니다."))
+                return@callbackFlow
+            }
+
+            val listener = users.document(user.uid)
+                .addSnapshotListener { snapshot, error ->
+
+                    if (error != null) {
+                        close(error)
+                        return@addSnapshotListener
+                    }
+
+                    val enabled =
+                        snapshot?.getBoolean("notificationsEnabled")
+                            ?: true
+
+                    trySend(enabled)
+                }
+
+            awaitClose {
+                listener.remove()
+            }
+        }
+
+    override fun observeNotifications(): Flow<List<WheryNotification>> =
+        callbackFlow {
+            val user = auth.currentUser
+
+            if (user == null) {
+                close(IllegalStateException("사용자 정보가 없습니다."))
+                return@callbackFlow
+            }
+
+            val listener = users.document(user.uid)
+                .collection("notifications")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .addSnapshotListener { snapshot, error ->
+
+                    if (error != null) {
+                        close(error)
+                        return@addSnapshotListener
+                    }
+
+                    val notifications = snapshot?.documents
+                        ?.mapNotNull { document ->
+                            document.toObject(
+                                WheryNotification::class.java
+                            )?.copy(id = document.id)
+                        }
+                        ?: emptyList()
+
+                    trySend(notifications)
+                }
+
+            awaitClose {
+                listener.remove()
+            }
+        }
+
+    //개별 알림 읽음 처리
+    override suspend fun markNotificationAsRead(
+        notificationId: String
+    ) {
+        val user = auth.currentUser
+            ?: throw IllegalStateException("사용자 정보가 없습니다.")
+
+        users.document(user.uid)
+            .collection("notifications")
+            .document(notificationId)
+            .update("isRead", true)
+            .await()
+    }
+
+    //모든 알림 읽음 처리
+    override suspend fun markAllNotificationsAsRead() {
+        val user = auth.currentUser
+            ?: throw IllegalStateException("사용자 정보가 없습니다.")
+
+        val snapshot = users.document(user.uid)
+            .collection("notifications")
+            .whereEqualTo("isRead", false)
+            .get()
+            .await()
+
+        snapshot.documents.chunked(500).forEach { documents ->
+            val batch = db.batch()
+
+            documents.forEach { document ->
+                batch.update(document.reference, "isRead", true)
+            }
+
+            batch.commit().await()
+        }
     }
 }

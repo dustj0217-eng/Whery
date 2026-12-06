@@ -10,6 +10,8 @@ object Routes {
     const val CHAT_ROOM = "chat/{chatId}"
     const val MYPAGE = "mypage"
 
+    const val NOTIFICATION = "notification"
+
     fun post(type: String) = "post/$type"
     fun detail(postId: String) = "detail/$postId"
     fun chatRoom(chatId: String) = "chat/$chatId"

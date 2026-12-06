@@ -44,12 +44,13 @@ private val HomeGreenLight = Color(0xFFF3F8F5)
 
 @Composable
 fun HomeScreen(
-    onNotificationClick: () -> Unit,
+    onNotificationClick: () -> Unit = {},
     postViewModel: PostViewModel,
     onSearchClick: () -> Unit,
     onLostClick: () -> Unit,
     onFindClick: () -> Unit,
-    onDetailClick: ((String) -> Unit)? = null
+    onDetailClick: ((String) -> Unit)? = null,
+    unreadNotificationCount: Int = 0
 ) {
     val firebasePosts by postViewModel.posts.collectAsState()
     val isLoading by postViewModel.isPostsLoading.collectAsState()
@@ -70,6 +71,7 @@ fun HomeScreen(
 // 게시물 필터링 및 최신순 정렬
     val recentPosts = firebasePosts
         .filter { post ->
+
             val placeMatch =
                 selectedPlace == PlaceScope.ALL ||
                         post.place == selectedPlace.serverValue
@@ -112,7 +114,8 @@ fun HomeScreen(
             contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)
         ) {
             item(key = "header") {
-                HomeHeader(onNotificationClick = onNotificationClick)
+                HomeHeader(onNotificationClick = onNotificationClick
+                ,unreadNotificationCount = unreadNotificationCount)
                 Spacer(Modifier.height(12.dp))
                 SearchBar(onClick = onSearchClick)
                 Spacer(Modifier.height(16.dp))
@@ -223,7 +226,8 @@ fun HomeScreen(
 }
 
 @Composable
-fun HomeHeader(onNotificationClick: () -> Unit) {
+fun HomeHeader(onNotificationClick: () -> Unit,
+               unreadNotificationCount: Int = 0) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp)
             .heightIn(min = 56.dp),
@@ -234,9 +238,30 @@ fun HomeHeader(onNotificationClick: () -> Unit) {
                 letterSpacing = (-0.6).sp, color = HomeText)
             Text("교내 분실물", fontSize = 12.sp, color = HomeSubText)
         }
-        IconButton(onClick = onNotificationClick, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Outlined.NotificationsNone, contentDescription = "알림",
-                tint = HomeText, modifier = Modifier.size(23.dp))
+        IconButton(onClick = onNotificationClick) {
+            BadgedBox(
+                badge = {
+                    if (unreadNotificationCount > 0) {
+                        Badge(
+                            containerColor = Color(0xFF3865FF),
+                            contentColor = Color.White
+                        ) {
+                            Text(
+                                text = if (unreadNotificationCount > 99) {
+                                    "99+"
+                                } else {
+                                    unreadNotificationCount.toString()
+                                }
+                            )
+                        }
+                    }
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.NotificationsNone,
+                    contentDescription = "알림"
+                )
+            }
         }
     }
 }

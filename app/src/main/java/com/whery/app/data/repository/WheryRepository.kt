@@ -6,6 +6,7 @@ import com.whery.app.data.model.ChatRoom
 import com.whery.app.data.model.MyPost
 import com.whery.app.data.model.MyProfile
 import com.whery.app.data.model.Post
+import com.whery.app.data.model.WheryNotification
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -46,4 +47,16 @@ interface WheryRepository {
     fun signOut()
 
     fun observeAuthState(): Flow<Boolean>
+
+    // 알림 목록 실시간 조회
+    fun observeNotifications(): Flow<List<WheryNotification>>
+
+    // 개별 알림 읽음 처리
+    suspend fun markNotificationAsRead(notificationId: String)
+
+    // 모든 알림 읽음 처리
+    suspend fun markAllNotificationsAsRead()
+
+    // 사용자 알림 설정 실시간 조회
+    fun observeNotificationPreference(): Flow<Boolean>
 }

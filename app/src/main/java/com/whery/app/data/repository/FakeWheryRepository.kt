@@ -21,6 +21,8 @@ class FakeWheryRepository : WheryRepository {
     private val now = System.currentTimeMillis()
     private fun minutesAgo(value: Long) = now - value * 60_000L
     private val _isLoggedIn = MutableStateFlow(false)
+    private val _notifications =
+        MutableStateFlow<List<WheryNotification>>(emptyList())
 
     private val postAirPods = LinkedPost("post-001", "에어팟 프로 2세대", "명신관 · 3층 308호 앞", PostType.LOST)
     private val postCard = LinkedPost("post-002", "파란색 체크카드", "학생회관 · 1층", PostType.FOUND)
@@ -176,5 +178,37 @@ class FakeWheryRepository : WheryRepository {
     // 테스트용 로그인 상태 조회
     override fun observeAuthState(): Flow<Boolean> {
         return _isLoggedIn
+    }
+
+    // 알림 목록 조회
+    override fun observeNotifications(): Flow<List<WheryNotification>> {
+        return _notifications
+    }
+
+    // 개별 알림 읽음 처리
+    override suspend fun markNotificationAsRead(
+        notificationId: String
+    ) = lock.withLock {
+        _notifications.value = _notifications.value.map {
+            if (it.id == notificationId) {
+                it.copy(isRead = true)
+            } else {
+                it
+            }
+        }
+    }
+
+    // 모든 알림 읽음 처리
+    override suspend fun markAllNotificationsAsRead() = lock.withLock {
+        _notifications.value = _notifications.value.map {
+            it.copy(isRead = true)
+        }
+    }
+
+    // 알림 설정 조회
+    override fun observeNotificationPreference(): Flow<Boolean> {
+        return _profile.map {
+            it.notificationsEnabled
+        }.distinctUntilChanged()
     }
 }
