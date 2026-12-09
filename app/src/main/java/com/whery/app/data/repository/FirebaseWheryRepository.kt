@@ -503,6 +503,34 @@ class FirebaseWheryRepository(
             )
 
         }.await()
+
+        // 상대방이 보낸 읽지 않은 메시지 조회
+        val unreadMessages = roomDocument
+            .collection("messages")
+            .whereEqualTo("deliveryStatus", "SENT")
+            .get()
+            .await()
+
+        // 상대방이 보낸 메시지만 읽음 처리
+        val messagesToRead = unreadMessages.documents
+            .filter {
+                it.getString("senderId") != myId
+            }
+
+        // 읽지 않은 메시지가 있을 때만 업데이트
+        messagesToRead.chunked(400).forEach { messages ->
+            val batch = db.batch()
+
+            messages.forEach { message ->
+                batch.update(
+                    message.reference,
+                    "deliveryStatus",
+                    "READ"
+                )
+            }
+
+            batch.commit().await()
+        }
     }
 
     override suspend fun updateNotificationPreference(

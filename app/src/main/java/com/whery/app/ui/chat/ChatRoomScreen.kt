@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.whery.app.data.model.MessageDeliveryStatus
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -55,7 +56,8 @@ private data class RoomMessage(
     val mine: Boolean,
     val time: String,
     val day: String,
-    val imageUri: Uri? = null
+    val imageUri: Uri? = null,
+    val isRead: Boolean = false
 )
 
 @Composable
@@ -132,7 +134,10 @@ fun ChatRoomScreen(
                     Locale.KOREAN
                 ).format(Date(message.sentAt)),
                 day = SimpleDateFormat("yyyy년 M월 d일", Locale.KOREAN).format(Date(message.sentAt)),
-                imageUri = null
+                imageUri = null,
+                isRead = message.deliveryStatus ==
+                        MessageDeliveryStatus.READ
+
             )
         }
 
@@ -289,7 +294,8 @@ fun ChatRoomScreen(
                     key = { _, message -> message.id }
                 ) { index, chat ->
                     val newDay = index == 0 || messages[index - 1].day != chat.day
-                    if (newDay) Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    if (newDay) Box(Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center) {
                         Text(chat.day, color = muted, fontSize = 12.sp)
                     }
                     val grouped = !newDay && index > 0 && messages[index - 1].mine == chat.mine
@@ -338,16 +344,30 @@ fun ChatRoomScreen(
                             Row(
                                 verticalAlignment = Alignment.Bottom
                             ) {
+
                                 if (chat.mine) {
-                                    Text(
-                                        chat.time,
-                                        fontSize = 10.sp,
-                                        color = muted,
+                                    Column(
+                                        horizontalAlignment = Alignment.End,
                                         modifier = Modifier.padding(
                                             end = 5.dp,
                                             bottom = 2.dp
                                         )
-                                    )
+                                    ) {
+                                        if (!chat.isRead) {
+                                            Text(
+                                                text = "1",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = WheryBlue
+                                            )
+                                        }
+
+                                        Text(
+                                            text = chat.time,
+                                            fontSize = 10.sp,
+                                            color = muted
+                                        )
+                                    }
                                 }
 
                                 Column(
