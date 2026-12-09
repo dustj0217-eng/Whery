@@ -15,6 +15,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 // FEATURE_AUTH [NEW]: 로그인/회원 데이터만 별도 관리. 채팅 Repository 및 모델 변경 최소화.
 class MemberRepository {
@@ -23,6 +28,9 @@ class MemberRepository {
     private val users = db.collection("users")
     private val publicProfiles = db.collection("publicProfiles")
     private val posts = db.collection("posts")
+    private val verificationApiUrl =
+        "https://script.google.com/macros/s/AKfycbyFXefICgE_nm3PQq8hT_SN2IUCS_b-kmTRD4vRmCQ0Mcl598CQE8HHyiXdDhJQRLS1/exec"
+
 
     val currentUserId: String?
         get() = auth.currentUser?.takeUnless { it.isAnonymous }?.uid
@@ -162,6 +170,151 @@ class MemberRepository {
     suspend fun updateNotifications(uid: String, enabled: Boolean) {
         requireCurrentUser(uid)
         users.document(uid).update("notificationsEnabled", enabled).await()
+    }
+
+    // 재학생 인증번호 발송
+    suspend fun sendCode(email: String) {
+
+        requestVerification(
+            action = "sendCode",
+            email = email
+        )
+    }
+
+    // 재학생 인증번호 검증
+    suspend fun verifyCode(email: String, code: String) {
+
+        requestVerification(
+            action = "verifyCode",
+            email = email,
+            code = code
+        )
+    }
+
+    // Apps Script 서버와 HTTP 통신
+    private suspend fun requestVerification(
+        action: String,
+        email: String,
+        code: String? = null
+    ) {
+
+        val user = auth.currentUser
+            ?.takeUnless { it.isAnonymous }
+            ?: error("로그인이 필요합니다.")
+
+        // Firebase 로그인 토큰 가져오기
+        val idToken = user.getIdToken(false)
+            .await().token
+            ?: error("로그인 정보를 확인할 수 없습니다.")
+
+        requireCurrentUser(user.uid)
+
+        // 서버에 전달할 JSON 데이터
+        val requestBody = JSONObject().apply {
+            put("action", action)
+            put("idToken", idToken)
+            put("email", email)
+
+            if (code != null) {
+                put("code", code)
+            }
+        }
+
+        withContext(Dispatchers.IO) {
+
+            val connection = URL(verificationApiUrl)
+                .openConnection() as HttpURLConnection
+
+            try {
+
+                connection.requestMethod = "POST"
+                connection.connectTimeout = 30000
+                connection.readTimeout = 30000
+                connection.instanceFollowRedirects = false
+                connection.doOutput = true
+
+                connection.setRequestProperty(
+                    "Content-Type",
+                    "application/json; charset=UTF-8"
+                )
+
+                // 서버로 요청 전송
+                connection.outputStream.use {
+                    it.write(
+                        requestBody.toString()
+                            .toByteArray(Charsets.UTF_8)
+                    )
+                }
+
+                val status = connection.responseCode
+
+                // Apps Script 응답 리다이렉트 처리
+                val response = if (status == 302 || status == 303) {
+
+                    val location = connection
+                        .getHeaderField("Location")
+                        ?: error("서버 응답을 확인할 수 없습니다.")
+
+                    val redirectUrl = URL(location)
+
+                    check(
+                        redirectUrl.protocol == "https" &&
+                                redirectUrl.host == "script.googleusercontent.com"
+                    ) {
+                        "올바르지 않은 서버 응답입니다."
+                    }
+
+                    val redirect = redirectUrl
+                        .openConnection() as HttpURLConnection
+
+                    try {
+                        redirect.requestMethod = "GET"
+                        redirect.connectTimeout = 30000
+                        redirect.readTimeout = 30000
+                        redirect.instanceFollowRedirects = false
+
+                        check(redirect.responseCode == 200) {
+                            "서버 응답을 불러오지 못했습니다."
+                        }
+
+                        redirect.inputStream
+                            .bufferedReader(Charsets.UTF_8)
+                            .use { it.readText() }
+
+                    } finally {
+                        redirect.disconnect()
+                    }
+
+                } else {
+
+                    check(status == 200) {
+                        "서버 연결에 실패했습니다. ($status)"
+                    }
+
+                    connection.inputStream
+                        .bufferedReader(Charsets.UTF_8)
+                        .use { it.readText() }
+                }
+
+                // 서버 응답 확인
+                val result = JSONObject(response)
+
+                if (!result.optBoolean("success", false)) {
+
+                    throw IllegalStateException(
+                        result.optString(
+                            "message",
+                            "인증 요청에 실패했습니다."
+                        )
+                    )
+                }
+
+            } finally {
+                connection.disconnect()
+            }
+        }
+
+        requireCurrentUser(user.uid)
     }
 
     private fun requireCurrentUser(uid: String) {

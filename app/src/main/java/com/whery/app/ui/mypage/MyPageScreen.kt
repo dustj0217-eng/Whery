@@ -44,7 +44,8 @@ fun MyPageScreen(
     onChatClick: () -> Unit = {},
     onPostClick: (String) -> Unit = {},
     onLogout: () -> Unit = {},
-    chatCount: Int? = null
+    chatCount: Int? = null,
+    onStudentVerificationClick: () -> Unit = {}
 ) {
     // FEATURE_AUTH [CHANGED]: 하드코딩 제거 및 Firestore 상태 구독.
     val state by myPageViewModel.uiState.collectAsState()
@@ -221,6 +222,10 @@ fun MyPageScreen(
         Row(
             modifier = Modifier.fillMaxWidth()
                 .heightIn(min = 52.dp)
+                .clickable(
+                    enabled = !profile.isStudentVerified,
+                    onClick = onStudentVerificationClick
+                )
                 .padding(horizontal = MyPadding, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
