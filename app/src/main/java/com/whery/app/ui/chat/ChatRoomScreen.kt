@@ -1,5 +1,14 @@
 package com.whery.app.ui.chat
 
+import com.whery.app.data.repository.MemberRepository
+import com.whery.app.data.model.PublicMemberProfile
+import com.whery.app.data.model.Post
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.SubcomposeAsyncImage
+import kotlinx.coroutines.CancellationException
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import com.whery.app.ui.theme.*
 import android.net.Uri
 import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -45,6 +54,7 @@ private data class RoomMessage(
     val text: String = "",
     val mine: Boolean,
     val time: String,
+    val day: String,
     val imageUri: Uri? = null
 )
 
@@ -53,13 +63,15 @@ fun ChatRoomScreen(
     chatId: String,
     chatViewModel: ChatViewModel,
     onBack: () -> Unit,
-    onPostClick: (String) -> Unit = {}
+    onPostClick: (String) -> Unit = {},
+    postLoader: (suspend (String) -> Post?)? = null
 ) {
-    val ink = Color(0xFF17191D)
-    val muted = Color(0xFF707680)
+    val ink = WheryInk
+    val muted = WheryMuted
     val background = Color(0xFFFFFFFF)
-    val myBubble = Color(0xFFE7EDFC)
+    val myBubble = WheryBlue
 
+    val memberRepo = remember { MemberRepository() }
     // Firebase 채팅방 목록
     val rooms by chatViewModel.rooms.collectAsState()
 
@@ -74,10 +86,22 @@ fun ChatRoomScreen(
     }
 
 // 기존 UI 모델로 변환
+    val otherId = currentRoom?.participantId.orEmpty()
+    var otherProfile by remember(otherId) { mutableStateOf<PublicMemberProfile?>(null) }
+    LaunchedEffect(otherId) {
+        if (otherId.isNotBlank()) try { otherProfile = memberRepo.getPublicProfile(otherId) }
+        catch (e: CancellationException) { throw e } catch (_: Exception) { }
+    }
+    val linkedId = currentRoom?.post?.id.orEmpty()
+    var livePost by remember(linkedId) { mutableStateOf<Post?>(null) }
+    LaunchedEffect(linkedId) {
+        if (linkedId.isNotBlank()) try { livePost = postLoader?.invoke(linkedId) }
+        catch (e: CancellationException) { throw e } catch (_: Exception) { }
+    }
     val room = RoomInfo(
-        name = currentRoom?.participantName ?: "불러오는 중...",
-        item = currentRoom?.post?.title ?: "",
-        location = currentRoom?.post?.location ?: "",
+        name = otherProfile?.nickname?.takeIf { it.isNotBlank() } ?: currentRoom?.participantName ?: "불러오는 중...",
+        item = livePost?.title ?: currentRoom?.post?.title ?: "",
+        location = livePost?.locationName ?: currentRoom?.post?.location ?: "",
         postId = currentRoom?.post?.id ?: "",
         type = currentRoom?.post?.type?.displayName ?: ""
     )
@@ -92,7 +116,7 @@ fun ChatRoomScreen(
 // 현재 로그인한 사용자
     val myId = chatViewModel.currentUserId
     val canSend = input.isNotBlank() && !isSending &&
-            currentRoom != null && myId.isNotBlank()
+        currentRoom != null && myId.isNotBlank()
 
 // 기존 UI 모델로 변환
     val messages = firebaseMessages
@@ -107,6 +131,7 @@ fun ChatRoomScreen(
                     "HH:mm",
                     Locale.KOREAN
                 ).format(Date(message.sentAt)),
+                day = SimpleDateFormat("yyyy년 M월 d일", Locale.KOREAN).format(Date(message.sentAt)),
                 imageUri = null
             )
         }
@@ -127,7 +152,7 @@ fun ChatRoomScreen(
 
     LaunchedEffect(chatId, messages.size) {
         if (messages.isNotEmpty()) {
-            listState.scrollToItem(messages.size)
+            listState.scrollToItem(messages.lastIndex.coerceAtLeast(0))
         }
     }
 
@@ -168,7 +193,7 @@ fun ChatRoomScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text("1:1 채팅", fontSize = 11.sp, color = muted)
+                    Text(if (otherProfile?.isStudentVerified == true) "재학생 인증 · 1:1 채팅" else "1:1 채팅", fontSize = 11.sp, color = muted)
                 }
             }
 
@@ -189,32 +214,34 @@ fun ChatRoomScreen(
                         text = { Text("연결된 게시글 보기") },
                         onClick = {
                             menuExpanded = false
-                            onPostClick(room.postId)
+                            if (room.postId.isNotBlank()) onPostClick(room.postId)
                         }
                     )
                 }
             }
         }
 
-        HorizontalDivider(color = Color(0xFFECEEF1))
+        HorizontalDivider(color = WheryLine)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.White)
-                .clickable { onPostClick(room.postId) }
+                .clickable(enabled = room.postId.isNotBlank()) { onPostClick(room.postId) }
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Default.Inventory2, contentDescription = null,
-                tint = muted, modifier = Modifier.size(20.dp)
-            )
+            val thumbnail = livePost?.imageUrls?.firstOrNull { it.isNotBlank() }
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(WherySoft), contentAlignment = Alignment.Center) {
+                if (thumbnail == null) Icon(Icons.Default.Inventory2, null, tint = muted)
+                else SubcomposeAsyncImage(model = thumbnail, contentDescription = "연결된 물건 사진", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                    error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Default.Inventory2, null, tint = muted) } })
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         room.type, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                        color = if (room.type == "분실") Color(0xFF3865FF) else Color(0xFF198D68)
+                        color = if (room.type == "분실") WheryBlue else WheryGreen
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -234,8 +261,13 @@ fun ChatRoomScreen(
                 tint = muted, modifier = Modifier.size(18.dp)
             )
         }
-        HorizontalDivider(color = Color(0xFFECEEF1))
+        HorizontalDivider(color = WheryLine)
 
+        if (isLoading && messages.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (!isLoading && messages.isEmpty() && errorMessage == null) {
+            Text("물건에 대해 궁금한 점을 물어보세요.", color = muted, fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+        }
         // 대화 목록
         BoxWithConstraints(Modifier
             .weight(1f)
@@ -252,23 +284,15 @@ fun ChatRoomScreen(
                     bottom = 20.dp
                 )
             ) {
-                item {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("오늘", fontSize = 12.sp, color = muted)
-                    }
-                }
-
                 itemsIndexed(
                     items = messages,
                     key = { _, message -> message.id }
                 ) { index, chat ->
-                    val grouped =
-                        index > 0 && messages[index - 1].mine == chat.mine
+                    val newDay = index == 0 || messages[index - 1].day != chat.day
+                    if (newDay) Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                        Text(chat.day, color = muted, fontSize = 12.sp)
+                    }
+                    val grouped = !newDay && index > 0 && messages[index - 1].mine == chat.mine
 
                     Spacer(
                         Modifier.height(
@@ -291,7 +315,7 @@ fun ChatRoomScreen(
                                     modifier = Modifier
                                         .size(30.dp)
                                         .background(
-                                            Color(0xFFF0F1F3),
+                                            WherySoft,
                                             CircleShape
                                         ),
                                     contentAlignment = Alignment.Center
@@ -300,7 +324,7 @@ fun ChatRoomScreen(
                                         room.name.take(1),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF505660)
+                                        color = WherySecondary
                                     )
                                 }
                             } else {
@@ -330,7 +354,7 @@ fun ChatRoomScreen(
                                     modifier = Modifier
                                         .widthIn(max = bubbleMaxWidth)
                                         .background(
-                                            if (chat.mine) myBubble else Color(0xFFF1F2F4),
+                                            if (chat.mine) myBubble else WherySoft,
                                             RoundedCornerShape(
                                                 topStart = 10.dp,
                                                 topEnd = 10.dp,
@@ -363,7 +387,7 @@ fun ChatRoomScreen(
                                             chat.text,
                                             fontSize = 15.sp,
                                             lineHeight = 22.sp,
-                                            color = ink
+                                            color = if (chat.mine) Color.White else ink
                                         )
                                     }
                                 }
@@ -387,7 +411,7 @@ fun ChatRoomScreen(
 
         }
 
-        HorizontalDivider(color = Color(0xFFECEEF1))
+        HorizontalDivider(color = WheryLine)
         // 전송 / 조회 오류를 사용자에게 표시
         errorMessage?.let { error ->
             Text(
@@ -397,41 +421,33 @@ fun ChatRoomScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
         }
+        if (currentRoom != null && messages.isEmpty() && !isLoading) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf("아직 보관 중이신가요?", "어디에서 찾으셨나요?", "어디에서 만나면 될까요?")) { suggestion ->
+                    AssistChip(onClick = { input = suggestion }, label = { Text(suggestion) })
+                }
+            }
+        }
         // 하단 입력창
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.White)
                 .padding(
-                    start = 8.dp,
-                    end = 12.dp,
+                    start = 16.dp,
+                    end = 16.dp,
                     top = 9.dp,
                     bottom = 10.dp
                 ),
             verticalAlignment = Alignment.Bottom
         ) {
-            IconButton(
-                onClick = {},
-                enabled = false,
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = "사진 선택",
-                    tint = Color(0xFF808893),
-                    modifier = Modifier.size(25.dp)
-                )
-            }
-
-            Spacer(Modifier.width(4.dp))
-
             BasicTextField(
                 value = input,
-                onValueChange = { input = it },
+                onValueChange = { input = it.take(4000) },
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = 48.dp)
-                    .border(1.dp, Color(0xFFE1E4E9), RoundedCornerShape(8.dp))
+                    .background(WherySoft, RoundedCornerShape(16.dp))
                     .padding(
                         horizontal = 13.dp,
                         vertical = 11.dp
@@ -442,14 +458,14 @@ fun ChatRoomScreen(
                     color = ink
                 ),
                 maxLines = 4,
-                cursorBrush = SolidColor(Color(0xFF3865FF)),
+                cursorBrush = SolidColor(WheryBlue),
                 decorationBox = { innerTextField ->
                     Box {
                         if (input.isEmpty()) {
                             Text(
                                 "메시지 입력",
                                 fontSize = 14.sp,
-                                color = Color(0xFF707680)
+                                color = WheryMuted
                             )
                         }
                         innerTextField()
@@ -482,8 +498,8 @@ fun ChatRoomScreen(
                     Modifier
                         .size(36.dp)
                         .background(
-                            if (canSend) ink else Color(0xFFF0F1F3),
-                            RoundedCornerShape(8.dp)
+                            if (canSend) WheryBlue else WherySoft,
+                            RoundedCornerShape(12.dp)
                         ),
                     contentAlignment = Alignment.Center
                 ) {

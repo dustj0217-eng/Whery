@@ -1,6 +1,11 @@
 
 package com.whery.app.navigation
 
+import com.whery.app.ui.theme.*
+import com.whery.app.data.repository.PostManagementRepository
+import com.whery.app.ui.notification.NotificationScreen
+import com.whery.app.data.model.PostStatus
+import android.text.format.DateUtils
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,12 +59,12 @@ import com.whery.app.ui.mypage.MyPageScreen
 import com.whery.app.ui.post.PostViewModel
 import android.app.Application
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.ViewModel
 import com.whery.app.ui.chat.ChatViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.whery.app.ui.notification.NotificationScreen
-import com.whery.app.ui.notification.NotificationViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNavigation() {
 
@@ -106,16 +111,6 @@ fun AppNavigation() {
         }
     )
 
-    val notificationViewModel: NotificationViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer {
-                NotificationViewModel(
-                    repository = firebaseRepository
-                )
-            }
-        }
-    )
-
     // FEATURE_AUTH [NEW]: 채팅 ViewModel과 별개의 회원 전용 ViewModel.
     val myPageViewModel: MyPageViewModel = viewModel(
         factory = viewModelFactory {
@@ -123,12 +118,14 @@ fun AppNavigation() {
         }
     )
     val loginState by loginViewModel.uiState.collectAsState()
-    val unreadNotificationCount by notificationViewModel
-        .unreadCount.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val postManagement = remember { PostManagementRepository() }
+    val snackbars = remember { SnackbarHostState() }
+    var showRegistrationSheet by rememberSaveable { mutableStateOf(false) }
     // 화면 회전 시에도 로그인 이전 목적지를 기억.
     var pendingDestination by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingChatPostId by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(loginState.isLoggedIn, loginState.userId) {
         myPageViewModel.bindUser(loginState.userId.takeIf { loginState.isLoggedIn })
@@ -185,6 +182,7 @@ fun AppNavigation() {
     fun logout() {
         // FEATURE_AUTH: 회원/게시물 UI 상태 및 보호 화면 백스택 초기화.
         pendingDestination = null
+        pendingChatPostId = null
         myPageViewModel.bindUser(null)
         postViewModel.resetPostState()
         loginViewModel.signOut()
@@ -204,15 +202,27 @@ fun AppNavigation() {
         }
     }
 
-    val showBottomBar = currentRoute in listOf(
+    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val showBottomBar = !keyboardVisible && currentRoute in listOf(
         Routes.HOME,
         Routes.SEARCH,
         Routes.CHAT_LIST,
         Routes.MYPAGE
     )
 
+    if (showRegistrationSheet) {
+        ModalBottomSheet(onDismissRequest = { showRegistrationSheet = false }, containerColor = WheryBackground) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("어떤 물건을 등록할까요?", style = MaterialTheme.typography.titleLarge, color = WheryInk)
+                Button(onClick = { showRegistrationSheet = false; openPost("LOST") }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(12.dp)) { Text("잃어버렸어요 · 분실물 등록") }
+                Button(onClick = { showRegistrationSheet = false; openPost("FOUND") }, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = WheryGreen)) { Text("주웠어요 · 습득물 등록") }
+            }
+        }
+    }
     Scaffold(
-        containerColor = Color.White,
+        containerColor = WheryBackground,
+        contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(snackbars) },
 
         bottomBar = {
             if (showBottomBar) {
@@ -224,7 +234,7 @@ fun AppNavigation() {
                 ) {
                     HorizontalDivider(
                         thickness = 0.5.dp,
-                        color = Color(0xFFE9EBEF)
+                        color = WheryLine
                     )
 
                     Row(
@@ -259,7 +269,7 @@ fun AppNavigation() {
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .clickable {
-                                    openPost("LOST") // FEATURE_AUTH: 하단 + 로그인 검사
+                                    showRegistrationSheet = true
                                 },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
@@ -268,7 +278,7 @@ fun AppNavigation() {
                                 modifier = Modifier
                                     .size(44.dp)
                                     .background(
-                                        Color(0xFF252932),
+                                        WheryBlue,
                                         RoundedCornerShape(14.dp)
                                     ),
                                 contentAlignment = Alignment.Center
@@ -285,8 +295,8 @@ fun AppNavigation() {
 
                             Text(
                                 "등록",
-                                fontSize = 10.sp,
-                                color = Color(0xFF747D88)
+                                fontSize = 11.sp,
+                                color = WheryMuted
                             )
                         }
 
@@ -316,7 +326,7 @@ fun AppNavigation() {
         NavHost(
             navController = navController,
             startDestination = Routes.HOME,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
         ) {
             composable(Routes.LOGIN) {
                 LoginScreen(
@@ -325,7 +335,9 @@ fun AppNavigation() {
                     onLoginSuccess = {
                         if (navController.currentDestination?.route == Routes.LOGIN) {
                             val destination = pendingDestination
+                            val pendingChat = pendingChatPostId
                             pendingDestination = null
+                            pendingChatPostId = null
                             if (!navController.popBackStack()) {
                                 navController.navigate(Routes.HOME) {
                                     popUpTo(Routes.LOGIN) { inclusive = true }
@@ -334,13 +346,20 @@ fun AppNavigation() {
                             }
                             when (destination) {
                                 Routes.CHAT_LIST, Routes.MYPAGE -> navigateToTab(destination)
-                                null -> Unit // 상세 채팅 버튼은 상세 화면으로 돌아간 뒤 다시 누름.
+                                null -> if (pendingChat != null) {
+                                    chatViewModel.openChatForPost(pendingChat) { roomId ->
+                                        if (navController.currentDestination?.route == Routes.DETAIL && navController.currentBackStackEntry?.arguments?.getString("postId") == pendingChat) {
+                                            navController.navigate(Routes.chatRoom(roomId)) { launchSingleTop = true }
+                                        }
+                                    }
+                                } else Unit
                                 else -> navController.navigate(destination) { launchSingleTop = true }
                             }
                         }
                     },
                     onBack = {
                         pendingDestination = null
+                        pendingChatPostId = null
                         if (!navController.popBackStack()) {
                             navController.navigate(Routes.HOME) {
                                 popUpTo(Routes.LOGIN) { inclusive = true }
@@ -353,60 +372,21 @@ fun AppNavigation() {
             composable(Routes.HOME) {
                 HomeScreen(
                     postViewModel = postViewModel,
-                    unreadNotificationCount = unreadNotificationCount,
-                    onLostClick = { openPost("LOST") },
-                    onFindClick = { openPost("FOUND") },
+                    onLostClick = { openPost("LOST") }, // FEATURE_AUTH
+                    onFindClick = { openPost("FOUND") }, // FEATURE_AUTH
                     onSearchClick = {
-                        navController.navigate(Routes.SEARCH)
+                        navigateToTab(Routes.SEARCH)
                     },
                     onNotificationClick = {
-                        if (loginState.isLoggedIn) {
-                            navController.navigate(Routes.NOTIFICATION)
-                        } else {
-                            navController.navigate(Routes.LOGIN)
-                        }
+                        if (loginState.isLoggedIn) navController.navigate(Routes.NOTIFICATIONS)
+                        else requestLogin(Routes.NOTIFICATIONS)
                     },
+                    showNotifications = true,
                     onDetailClick = { postId ->
+                        chatViewModel.clearError()
                         navController.navigate(Routes.detail(postId))
                     }
                 )
-            }
-
-            // 알림 화면
-            composable(Routes.NOTIFICATION) {
-
-                if (loginState.isLoggedIn) {
-
-                    NotificationScreen(
-                        notificationViewModel = notificationViewModel,
-
-                        onBack = {
-                            navController.popBackStack()
-                        },
-
-                        onChatClick = { roomId ->
-                            navController.navigate(
-                                Routes.chatRoom(roomId)
-                            )
-                        },
-
-                        onPostClick = { postId ->
-                            navController.navigate(
-                                Routes.detail(postId)
-                            )
-                        }
-                    )
-
-                } else {
-
-                    LaunchedEffect(Unit) {
-                        navController.navigate(Routes.LOGIN) {
-                            popUpTo(Routes.NOTIFICATION) {
-                                inclusive = true
-                            }
-                        }
-                    }
-                }
             }
 
             // 검색
@@ -414,6 +394,7 @@ fun AppNavigation() {
                 SearchScreen(
                     postViewModel = postViewModel,
                     onPostClick = { postId ->
+                        chatViewModel.clearError()
                         navController.navigate(
                             Routes.detail(postId)
                         )
@@ -445,6 +426,7 @@ fun AppNavigation() {
                             navController.popBackStack()
                         },
                         onSubmit = {postId ->
+                            scope.launch { snackbars.showSnackbar("물건을 등록했어요.") }
                             navController.navigate(
                                 Routes.detail(postId)
                             ) {
@@ -476,9 +458,47 @@ fun AppNavigation() {
                 val errorMessage by postViewModel.queryError.collectAsState()
 
                 // Firebase에서 해당 게시물 조회
+                val chatError by chatViewModel.errorMessage.collectAsState()
+                val chatLoading by chatViewModel.isLoading.collectAsState()
+                var editing by rememberSaveable(postId) { mutableStateOf(false) }
+                var confirming by rememberSaveable(postId) { mutableStateOf(false) }
+                var actionLoading by remember(postId) { mutableStateOf(false) }
+                var actionError by remember(postId) { mutableStateOf<String?>(null) }
+                var editTitle by rememberSaveable(postId) { mutableStateOf("") }
+                var editDescription by rememberSaveable(postId) { mutableStateOf("") }
+                val detailScope = rememberCoroutineScope()
                 LaunchedEffect(postId) {
                     postViewModel.loadPost(postId)
                 }
+                fun runPostAction(action: suspend () -> Unit, message: String) {
+                    if (actionLoading) return
+                    actionLoading = true
+                    actionError = null
+                    detailScope.launch {
+                        try {
+                            action()
+                            editing = false; confirming = false
+                            postViewModel.loadPost(postId)
+                            scope.launch { snackbars.showSnackbar(message) }
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: Exception) { actionError = e.message ?: "게시물을 변경하지 못했어요." }
+                        finally { actionLoading = false }
+                    }
+                }
+                if (editing) AlertDialog(onDismissRequest = { if (!actionLoading) editing = false },
+                    title = { Text("게시물 수정") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+                            OutlinedTextField(value = editTitle, onValueChange = { editTitle = it.take(100) }, label = { Text("물건 이름") }, singleLine = true, enabled = !actionLoading)
+                            OutlinedTextField(value = editDescription, onValueChange = { editDescription = it.take(3000) }, label = { Text("상세 설명") }, minLines = 3, maxLines = 6, enabled = !actionLoading)
+                            actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        }
+                    }, confirmButton = { TextButton(enabled = !actionLoading && editTitle.isNotBlank() && editDescription.isNotBlank(), onClick = { runPostAction({ postManagement.edit(postId, editTitle, editDescription) }, "게시물을 수정했어요.") }) { Text(if (actionLoading) "저장 중…" else "저장") } },
+                    dismissButton = { TextButton(enabled = !actionLoading, onClick = { editing = false; actionError = null }) { Text("취소") } })
+                if (confirming) AlertDialog(onDismissRequest = { if (!actionLoading) confirming = false },
+                    title = { Text("반환을 완료할까요?") }, text = { Column { Text("홈과 검색에서 게시물이 내려가고, 마이페이지의 반환 완료 목록에 표시돼요."); actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
+                    confirmButton = { TextButton(enabled = !actionLoading, onClick = { runPostAction({ postManagement.complete(postId) }, "반환이 완료됐어요.") }) { Text(if (actionLoading) "처리 중…" else "반환 완료") } },
+                    dismissButton = { TextButton(enabled = !actionLoading, onClick = { confirming = false; actionError = null }) { Text("취소") } })
 
                 // FEATURE_AUTH: 공개 프로필에서 닉네임/인증 상태만 조회. 비공개 users 접근 없음.
                 val authorId = selectedPost?.takeIf { it.id == postId }?.authorId.orEmpty()
@@ -516,7 +536,10 @@ fun AppNavigation() {
                             ).filter { it.isNotBlank() }
                                 .joinToString(" · "),
                             occurredAtText = "${post.date} ${post.time}".trim(),
-                            relativeTimeText = "",
+                            relativeTimeText = if (post.createdAt > 0) DateUtils.getRelativeTimeSpanString(post.createdAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString() else "",
+                            imageUrls = post.imageUrls,
+                            isMine = loginState.isLoggedIn && loginState.userId == post.authorId,
+                            isCompleted = post.status == PostStatus.COMPLETED,
                             description = post.description,
                             tags = post.tags,
                             categoryName = when (post.category) {
@@ -546,6 +569,13 @@ fun AppNavigation() {
                     post = detailPost,
                     isLoading = detailPost == null && errorMessage == null,
                     errorMessage = errorMessage,
+                    chatError = if (detailPost?.isMine == true) actionError else chatError,
+                    chatLoading = chatLoading,
+                    actionLoading = actionLoading,
+                    onEdit = {
+                        selectedPost?.takeIf { it.id == postId }?.let { editTitle = it.title; editDescription = it.description; actionError = null; editing = true }
+                    },
+                    onComplete = { actionError = null; confirming = true },
                     onRetry = {
                         postViewModel.loadPost(postId)
                     },
@@ -553,19 +583,25 @@ fun AppNavigation() {
                         navController.popBackStack()
                     },
                     onChatClick = {
-                        // FEATURE_AUTH: 비회원은 로그인만 요청. 채팅 생성 방식은 변경하지 않음.
-                        // 로그인 완료 후 상세 화면에서 채팅 버튼을 다시 누르면 기존 동작 실행.
                         if (!loginState.isLoggedIn) {
+                            pendingChatPostId = postId
                             requestLogin()
                         } else chatViewModel.openChatForPost(postId) { roomId ->
-                            navController.navigate(
-                                Routes.chatRoom(roomId)
-                            )
+                            if (navController.currentDestination?.route == Routes.DETAIL && navController.currentBackStackEntry?.arguments?.getString("postId") == postId) {
+                                navController.navigate(Routes.chatRoom(roomId)) { launchSingleTop = true }
+                            }
                         }
                     }
                 )
             }
 
+            composable(Routes.NOTIFICATIONS) {
+                MemberGate(loginState, onLoginRequired = { redirectProtected(Routes.NOTIFICATIONS, Routes.NOTIFICATIONS) }) {
+                    loginState.userId?.let { uid -> NotificationScreen(userId = uid,
+                        onBack = { navController.popBackStack() },
+                        onChatClick = { roomId -> navController.navigate(Routes.chatRoom(roomId)) { launchSingleTop = true } }) }
+                }
+            }
             // 채팅 목록
             composable(Routes.CHAT_LIST) {
                 // FEATURE_AUTH: 공통 접근 검사만 적용. 내부 채팅 구현은 기존 그대로.
@@ -574,6 +610,7 @@ fun AppNavigation() {
                 }) {
                     ChatListScreen(
                         chatViewModel = chatViewModel,
+                        onBrowse = { navigateToTab(Routes.HOME) },
                         onChatClick = { roomId ->
                             navController.navigate(
                                 Routes.chatRoom(roomId)
@@ -603,10 +640,12 @@ fun AppNavigation() {
                     ChatRoomScreen(
                         chatId = chatId,
                         chatViewModel = chatViewModel,
+                        postLoader = { postId -> firebaseRepository.getPost(postId) },
                         onBack = {
                             navController.popBackStack()
                         },
                         onPostClick = { postId ->
+                            chatViewModel.clearError()
                             navController.navigate(
                                 Routes.detail(postId)
                             )
@@ -623,11 +662,13 @@ fun AppNavigation() {
                 }) {
                     val uid = loginState.userId
                     if (uid != null) {
+                        val chatRooms by chatViewModel.rooms.collectAsState()
                         MyPageScreen(
                             userId = uid,
                             myPageViewModel = myPageViewModel,
+                            chatCount = chatRooms.size,
                             onChatClick = { navigateToTab(Routes.CHAT_LIST) },
-                            onPostClick = { postId -> navController.navigate(Routes.detail(postId)) },
+                            onPostClick = { postId -> chatViewModel.clearError(); navController.navigate(Routes.detail(postId)) },
                             onLogout = { logout() }
                         )
                     }
@@ -665,8 +706,8 @@ private fun RowScope.BottomTab(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val selectedColor = Color(0xFF477CBD)
-    val unselectedColor = Color(0xFF9DA5AF)
+    val selectedColor = WheryBlue
+    val unselectedColor = WheryMuted
 
     Column(
         modifier = Modifier
@@ -676,18 +717,16 @@ private fun RowScope.BottomTab(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            modifier = Modifier.size(23.dp),
-            tint = if (selected) selectedColor else unselectedColor
-        )
+        Box(Modifier.size(width = 48.dp, height = 30.dp)
+            .background(if (selected) WheryBlueSoft else Color.Transparent, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+            Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(23.dp), tint = if (selected) selectedColor else unselectedColor)
+        }
 
         Spacer(Modifier.height(5.dp))
 
         Text(
             label,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             fontWeight = if (selected) {
                 FontWeight.SemiBold
             } else {

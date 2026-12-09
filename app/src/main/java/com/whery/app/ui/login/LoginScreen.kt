@@ -1,5 +1,12 @@
 package com.whery.app.ui.login
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
+import com.whery.app.ui.theme.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -48,7 +55,7 @@ fun LoginScreen(
         CredentialManager.create(context)
     }
 
-    val blue = Color(0xFF4567DF)
+    val blue = WheryBlue
 
     // 로그인 성공 시 화면 이동
     LaunchedEffect(
@@ -70,6 +77,8 @@ fun LoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(WheryBackground)
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -83,8 +92,12 @@ fun LoginScreen(
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(48.dp))
 
+        Box(Modifier.size(84.dp).background(WheryBlueSoft, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Search, null, tint = WheryBlue, modifier = Modifier.size(38.dp))
+        }
+        Spacer(Modifier.height(16.dp))
         Text(
             text = "어디갔지?",
             fontSize = 36.sp,
@@ -105,7 +118,7 @@ fun LoginScreen(
 
         Text(
             text = "로그인하고 분실물 등록과 채팅 등\n다양한 기능을 이용해 보세요.",
-            color = Color.Gray,
+            color = WheryMuted,
             fontSize = 14.sp,
             textAlign = TextAlign.Center
         )
@@ -250,10 +263,10 @@ fun LoginScreen(
         ) {
             Text(
                 text = "로그인 없이 둘러보기",
-                color = Color.Gray
+                color = WheryMuted
             )
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(48.dp))
     }
 }

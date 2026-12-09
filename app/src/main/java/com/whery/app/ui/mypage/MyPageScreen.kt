@@ -1,5 +1,8 @@
 package com.whery.app.ui.mypage
 
+import com.whery.app.ui.components.WheryChip
+import com.whery.app.ui.components.WheryEmpty
+import com.whery.app.ui.theme.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -26,12 +29,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val MyInk = Color(0xFF17191D)
-private val MySecondary = Color(0xFF505660)
-private val MyGray = Color(0xFF707680)
-private val MyBlue = Color(0xFF3865FF)
-private val MyLine = Color(0xFFECEEF1)
-private val MySurface = Color(0xFFF1F2F4)
+private val MyInk = WheryInk
+private val MySecondary = WherySecondary
+private val MyGray = WheryMuted
+private val MyBlue = WheryBlue
+private val MyLine = WheryLine
+private val MySurface = WherySoft
 private val MyPadding = 20.dp
 
 @Composable
@@ -40,13 +43,15 @@ fun MyPageScreen(
     myPageViewModel: MyPageViewModel,
     onChatClick: () -> Unit = {},
     onPostClick: (String) -> Unit = {},
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    chatCount: Int? = null
 ) {
     // FEATURE_AUTH [CHANGED]: 하드코딩 제거 및 Firestore 상태 구독.
     val state by myPageViewModel.uiState.collectAsState()
     val profile = state.profile?.takeIf { it.id == userId }
     var showEdit by rememberSaveable(userId) { mutableStateOf(false) }
-    var showPosts by rememberSaveable(userId) { mutableStateOf(false) }
+    var showPosts by rememberSaveable(userId) { mutableStateOf(true) }
+    var completedOnly by rememberSaveable(userId) { mutableStateOf(false) }
     var showLogout by rememberSaveable(userId) { mutableStateOf(false) }
 
     if (profile == null) {
@@ -136,10 +141,14 @@ fun MyPageScreen(
             Text(state.postsError.orEmpty(), Modifier.padding(horizontal = MyPadding), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             TextButton(onClick = myPageViewModel::retry) { Text("다시 시도") }
         } else if (showPosts) {
-            val ownPosts = state.posts
+            Row(Modifier.fillMaxWidth().padding(horizontal = MyPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WheryChip("진행 중", !completedOnly) { completedOnly = false }
+                WheryChip("반환 완료", completedOnly) { completedOnly = true }
+            }
+            val ownPosts = state.posts?.filter { (it.status.name == "COMPLETED") == completedOnly }
             when {
                 ownPosts == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).size(24.dp))
-                ownPosts.isEmpty() -> Text("등록한 게시물이 없습니다.", Modifier.padding(MyPadding), color = MyGray, fontSize = 13.sp)
+                ownPosts.isEmpty() -> Text(if (completedOnly) "반환 완료된 물건이 없어요." else "진행 중인 물건이 없어요.", Modifier.padding(MyPadding), color = MyGray, fontSize = 13.sp)
                 else -> ownPosts.forEach { post ->
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable { onPostClick(post.id) }
@@ -168,7 +177,7 @@ fun MyPageScreen(
             Spacer(Modifier.width(12.dp))
             Text("진행 중인 채팅", Modifier.weight(1f), color = MyInk,
                 fontSize = 14.sp, lineHeight = 20.sp)
-            // FEATURE_AUTH: 가짜 채팅 수(4개)만 제거. 실제 채팅 수는 동료 브랜치에서 연결.
+            if (chatCount != null) Text("${chatCount}개", fontSize = 13.sp, color = MyBlue)
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Outlined.ChevronRight, contentDescription = null,
                 tint = MyGray, modifier = Modifier.size(18.dp))
@@ -190,7 +199,7 @@ fun MyPageScreen(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("알림 설정", color = MyInk, fontSize = 14.sp, lineHeight = 20.sp)
-                Text("채팅 및 분실물 알림", color = MyGray, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("알림 수신 환경설정", color = MyGray, fontSize = 12.sp, lineHeight = 18.sp)
             }
             Spacer(Modifier.width(8.dp))
             Switch(
@@ -199,7 +208,7 @@ fun MyPageScreen(
                 onCheckedChange = myPageViewModel::setNotifications,
                 enabled = !state.isSaving,
                 colors = SwitchDefaults.colors(
-                    checkedTrackColor = MyInk,
+                    checkedTrackColor = MyBlue,
                     checkedThumbColor = Color.White,
                     uncheckedTrackColor = MySurface,
                     uncheckedBorderColor = Color(0xFFD5D8DE),

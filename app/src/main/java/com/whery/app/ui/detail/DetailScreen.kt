@@ -1,5 +1,13 @@
 package com.whery.app.ui.detail
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.SubcomposeAsyncImage
+import com.whery.app.ui.components.WheryStatus
+import com.whery.app.ui.theme.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,13 +33,13 @@ import kotlinx.coroutines.launch
 // Design tokens
 // ─────────────────────────────────────────────
 
-private val DetailInk = Color(0xFF17191D)
-private val DetailSecondary = Color(0xFF505660)
-private val DetailGray = Color(0xFF707680)
-private val DetailLine = Color(0xFFECEEF1)
+private val DetailInk = WheryInk
+private val DetailSecondary = WherySecondary
+private val DetailGray = WheryMuted
+private val DetailLine = WheryLine
 
-private val DetailBlue = Color(0xFF3865FF)
-private val DetailGreen = Color(0xFF198D68)
+private val DetailBlue = WheryBlue
+private val DetailGreen = WheryGreen
 
 private val DetailHorizontalPadding = 20.dp
 
@@ -52,7 +60,10 @@ data class DetailPost(
     val description: String,
     val tags: List<String>,
     val categoryName: String,
-    val placeScopeName: String
+    val placeScopeName: String,
+    val imageUrls: List<String> = emptyList(),
+    val isMine: Boolean = false,
+    val isCompleted: Boolean = false
 )
 
 
@@ -69,7 +80,12 @@ fun DetailScreen(
     isLoading: Boolean = false,
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
-    onMoreClick: (() -> Unit)? = null
+    onMoreClick: (() -> Unit)? = null,
+    chatError: String? = null,
+    chatLoading: Boolean = false,
+    onEdit: (() -> Unit)? = null,
+    onComplete: (() -> Unit)? = null,
+    actionLoading: Boolean = false
 ) {
     var showShareSheet by rememberSaveable(postId) {
         mutableStateOf(false)
@@ -112,7 +128,9 @@ fun DetailScreen(
                 errorMessage == null
             ) {
                 DetailBottomBar(
-                    onChatClick = onChatClick
+                    onChatClick = onChatClick, post = currentPost,
+                    chatError = chatError, chatLoading = chatLoading,
+                    onEdit = onEdit, onComplete = onComplete, actionLoading = actionLoading
                 )
             }
         }
@@ -203,7 +221,6 @@ private fun DetailTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
                 .padding(horizontal = 8.dp)
                 .heightIn(min = 56.dp),
 
@@ -224,7 +241,7 @@ private fun DetailTopBar(
                 onClick = onShareClick
             )
 
-            DetailActionButton(
+            if (onMoreClick != null) DetailActionButton(
                 icon = Icons.Outlined.MoreHoriz,
                 description = "더 보기",
                 enabled = onMoreClick != null,
@@ -269,64 +286,34 @@ private fun DetailActionButton(
 // ─────────────────────────────────────────────
 
 @Composable
-private fun DetailBottomBar(
-    onChatClick: () -> Unit
-) {
-    Surface(
-        color = Color.White
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = DetailLine
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(
-                        horizontal = DetailHorizontalPadding,
-                        vertical = 12.dp
-                    )
-            ) {
-                Button(
-                    onClick = onChatClick,
-
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 50.dp),
-
-                    shape = RoundedCornerShape(10.dp),
-
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = DetailInk,
-                        contentColor = Color.White
-                    ),
-
-                    contentPadding = PaddingValues(
-                        horizontal = 20.dp,
-                        vertical = 14.dp
-                    ),
-
-                    elevation = null
-
-                ) {
-                    Text(
-                        text = "채팅하기",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        lineHeight = 20.sp,
-                        letterSpacing = 0.sp
-                    )
+private fun DetailBottomBar(onChatClick: () -> Unit, post: DetailPost, chatError: String?,
+    chatLoading: Boolean, onEdit: (() -> Unit)?, onComplete: (() -> Unit)?, actionLoading: Boolean) {
+    Surface(color = WheryBackground) {
+        Column(Modifier.fillMaxWidth()) {
+            HorizontalDivider(color = WheryLine)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!chatError.isNullOrBlank()) Text(chatError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (post.isCompleted) {
+                    Text("반환이 완료된 물건이에요.", color = WheryGreen, modifier = Modifier.padding(vertical = 10.dp))
+                } else if (post.isMine) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(onClick = { onEdit?.invoke() }, enabled = !actionLoading && onEdit != null,
+                            modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp)) { Text("수정하기") }
+                        Button(onClick = { onComplete?.invoke() }, enabled = !actionLoading && onComplete != null,
+                            modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp)) { Text(if (actionLoading) "처리 중…" else "반환 완료") }
+                    }
+                } else {
+                    Button(onClick = onChatClick, enabled = !chatLoading, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                        shape = RoundedCornerShape(12.dp)) {
+                        if (chatLoading) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                        else { Icon(Icons.Outlined.ChatBubbleOutline, null); Spacer(Modifier.width(8.dp)); Text("채팅하기") }
+                    }
                 }
             }
         }
     }
 }
-
 
 // ─────────────────────────────────────────────
 // Main content
@@ -347,6 +334,10 @@ private fun DetailContent(
     ) {
         Spacer(Modifier.height(12.dp))
 
+        if (post.imageUrls.isNotEmpty()) {
+            DetailPhotos(post.imageUrls)
+            Spacer(Modifier.height(20.dp))
+        }
         // 게시글 상태, 제목, 작성자
         DetailHeader(
             post = post,
@@ -417,33 +408,8 @@ private fun DetailHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = if (isLost) "분실" else "습득",
-
-                color = if (isLost) {
-                    DetailBlue
-                } else {
-                    DetailGreen
-                },
-
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            Text(
-                text = "·",
-                color = DetailGray,
-                fontSize = 12.sp
-            )
-
-            Text(
-                text = post.relativeTimeText,
-                color = DetailGray,
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                fontWeight = FontWeight.Normal
-            )
+            WheryStatus(if (post.isCompleted) "반환 완료" else if (isLost) "분실" else "습득", found = post.isCompleted || !isLost)
+            if (post.relativeTimeText.isNotBlank()) Text(post.relativeTimeText, color = DetailGray, style = MaterialTheme.typography.bodySmall)
         }
 
         Spacer(Modifier.height(10.dp))
@@ -773,4 +739,29 @@ private fun DetailMessage(
             }
         }
     }
+}
+@Composable
+private fun DetailPhotos(urls: List<String>) {
+    var selected by rememberSaveable { mutableStateOf(0) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val safeUrls = urls.filter { it.isNotBlank() }
+    if (safeUrls.isEmpty()) return
+    val index = selected.coerceIn(safeUrls.indices)
+    Surface(onClick = { expanded = true }, shape = RoundedCornerShape(16.dp), color = WherySoft) {
+        SubcomposeAsyncImage(model = safeUrls[index], contentDescription = "물건 사진 ${index + 1}",
+            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1.25f),
+            loading = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } },
+            error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("사진을 불러오지 못했어요", color = WheryMuted) } })
+    }
+    if (safeUrls.size > 1) LazyRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        itemsIndexed(safeUrls) { i, url ->
+            Surface(onClick = { selected = i }, color = WherySoft, shape = RoundedCornerShape(10.dp),
+                border = if (i == index) androidx.compose.foundation.BorderStroke(2.dp, WheryBlue) else null) {
+                SubcomposeAsyncImage(model = url, contentDescription = "사진 ${i + 1}", modifier = Modifier.size(62.dp), contentScale = ContentScale.Crop)
+            }
+        }
+    }
+    if (expanded) AlertDialog(onDismissRequest = { expanded = false }, title = { Text("사진 ${index + 1}/${safeUrls.size}") },
+        text = { SubcomposeAsyncImage(model = safeUrls[index], contentDescription = "확대 사진", modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 440.dp), contentScale = ContentScale.Fit) },
+        confirmButton = { TextButton(onClick = { expanded = false }) { Text("닫기") } })
 }
