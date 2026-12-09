@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.firebase.auth.FirebaseAuth
 import com.whery.app.data.model.ChatMessage
 import com.whery.app.data.repository.WheryRepository
+import com.whery.app.data.repository.FirebaseWheryRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +50,16 @@ class ChatViewModel(
     // 현재 입장한 채팅방
     private var currentRoomId: String? = null
 
+    init {
+        (repository as? FirebaseWheryRepository)?.startChatObservation()
+    }
+
+    override fun onCleared() {
+        messageJob?.cancel()
+        (repository as? FirebaseWheryRepository)?.stopChatObservation()
+        super.onCleared()
+    }
+
     // 게시물에서 채팅방 생성 및 입장
     fun openChatForPost(
         postId: String,
@@ -71,6 +82,7 @@ class ChatViewModel(
                 throw e
 
             } catch (e: Exception) {
+                android.util.Log.e("WheryChat", "채팅방 생성에 실패했습니다.", e)
                 _errorMessage.value =
                     e.message ?: "채팅방 생성에 실패했습니다."
 
@@ -108,6 +120,7 @@ class ChatViewModel(
                             throw e
 
                         } catch (e: Exception) {
+                            android.util.Log.e("WheryChat", "읽음 처리에 실패했습니다.", e)
                             _errorMessage.value =
                                 e.message ?: "읽음 처리에 실패했습니다."
                         }
@@ -117,6 +130,7 @@ class ChatViewModel(
                 throw e
 
             } catch (e: Exception) {
+                android.util.Log.e("WheryChat", "메시지 조회에 실패했습니다.", e)
                 _errorMessage.value =
                     e.message ?: "메시지 조회에 실패했습니다."
 
@@ -152,6 +166,7 @@ class ChatViewModel(
                 throw e
 
             } catch (e: Exception) {
+                android.util.Log.e("WheryChat", "메시지 전송에 실패했습니다.", e)
                 _errorMessage.value =
                     e.message ?: "메시지 전송에 실패했습니다."
 

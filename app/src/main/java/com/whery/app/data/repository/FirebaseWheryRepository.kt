@@ -9,8 +9,6 @@ import com.google.firebase.firestore.SetOptions
 import com.whery.app.data.model.ChatMessage
 import com.whery.app.data.model.ChatRoom
 import com.whery.app.data.model.LinkedPost
-import com.whery.app.data.model.MessageDeliveryStatus
-import com.whery.app.data.model.NotificationType
 import com.whery.app.data.model.Post
 import com.whery.app.data.model.PostStatus
 import com.whery.app.data.model.WheryNotification
@@ -47,6 +45,26 @@ class FirebaseWheryRepository(
 
     // 실시간 채팅방 조회 리스너
     private var roomsListener: ListenerRegistration? = null
+    private var observingRooms = false
+
+    private val authListener = FirebaseAuth.AuthStateListener {
+        observeChatRooms()
+    }
+
+    // ChatViewModel의 수명 동안만 인증/채팅방 리스너 유지
+    fun startChatObservation() {
+        if (observingRooms) return
+        observingRooms = true
+        auth.addAuthStateListener(authListener)
+    }
+
+    fun stopChatObservation() {
+        observingRooms = false
+        auth.removeAuthStateListener(authListener)
+        roomsListener?.remove()
+        roomsListener = null
+        _rooms.value = emptyList()
+    }
 
     // FEATURE_AUTH [CHANGED]: 기존 WheryRepository 인터페이스 호환용.
     // 실제 로그인 화면은 memberRepository에서 인증/회원 준비 상태를 분리하여 처리.
@@ -201,16 +219,17 @@ class FirebaseWheryRepository(
                     "postId" to postId,
                     "participantIds" to participantIds,
 
-                    "post" to LinkedPost(
-                        id = post.id,
-                        title = post.title,
-                        location = post.locationName,
-                        type = post.type,
-                        status = post.status
+                    "post" to mapOf(
+                        "id" to post.id,
+                        "title" to post.title,
+                        "location" to post.locationName,
+                        "type" to post.type.name,
+                        "status" to post.status.name
                     ),
 
                     "lastMessagePreview" to "",
                     "lastMessageAt" to 0L,
+                    "lastMessageId" to "",
                     "createdAt" to System.currentTimeMillis(),
 
                     "unreadCounts" to mapOf(
@@ -278,6 +297,7 @@ class FirebaseWheryRepository(
 
         // 빈 메시지 전송 방지
         if (messageText.isBlank()) return
+        require(messageText.length <= 4000) { "메시지는 4000자 이하로 입력해 주세요." }
 
         val roomDocument = chatRooms.document(roomId)
 
@@ -287,14 +307,14 @@ class FirebaseWheryRepository(
 
         val sentAt = System.currentTimeMillis()
 
-        val message = ChatMessage(
-            id = messageDocument.id,
-            roomId = roomId,
-            senderId = myId,
-            text = messageText,
-            imageUrl = null,
-            sentAt = sentAt,
-            deliveryStatus = MessageDeliveryStatus.SENT
+        val message = mapOf(
+            "id" to messageDocument.id,
+            "roomId" to roomId,
+            "senderId" to myId,
+            "text" to messageText,
+            "imageUrl" to null,
+            "sentAt" to sentAt,
+            "deliveryStatus" to "SENT"
         )
 
         db.runTransaction { transaction ->
@@ -333,16 +353,17 @@ class FirebaseWheryRepository(
                 .document(messageDocument.id)
 
             // 채팅 알림 데이터 생성
-            val notification = WheryNotification(
-                id = notificationDocument.id,
-                type = NotificationType.CHAT,
-                title = "새로운 채팅이 도착했어요",
-                message = messageText,
-                senderId = myId,
-                roomId = roomId,
-                postId = roomSnapshot.getString("postId") ?: "",
-                isRead = false,
-                createdAt = sentAt
+            // Boolean getter의 직렬화 이름 차이를 피하기 위해 명시적인 필드 사용
+            val notification = mapOf(
+                "id" to notificationDocument.id,
+                "type" to "CHAT",
+                "title" to "새로운 채팅이 도착했어요",
+                "message" to messageText,
+                "senderId" to myId,
+                "roomId" to roomId,
+                "postId" to (roomSnapshot.getString("postId") ?: ""),
+                "isRead" to false,
+                "createdAt" to sentAt
             )
 
             // 메시지 저장
@@ -356,6 +377,7 @@ class FirebaseWheryRepository(
                 mapOf(
                     "lastMessagePreview" to messageText,
                     "lastMessageAt" to sentAt,
+                    "lastMessageId" to messageDocument.id,
                     "unreadCounts.$otherId" to
                             FieldValue.increment(1L)
                 )
@@ -366,6 +388,7 @@ class FirebaseWheryRepository(
 
     // 로그인한 사용자의 채팅방 실시간 조회
     private fun observeChatRooms() {
+        if (!observingRooms) return
 
         // 기존 리스너 제거
         roomsListener?.remove()
@@ -384,11 +407,12 @@ class FirebaseWheryRepository(
             .whereArrayContains("participantIds", myId)
             .addSnapshotListener { snapshot, error ->
 
-                if (auth.currentUser?.uid != myId) {
+                if (!observingRooms || auth.currentUser?.uid != myId || auth.currentUser?.isAnonymous != false) {
                     return@addSnapshotListener
                 }
 
                 if (error != null) {
+                    android.util.Log.e("WheryChat", "채팅방 목록 조회 실패", error)
                     _rooms.value = emptyList()
                     return@addSnapshotListener
                 }
@@ -547,7 +571,10 @@ class FirebaseWheryRepository(
                         ?.mapNotNull { document ->
                             document.toObject(
                                 WheryNotification::class.java
-                            )?.copy(id = document.id)
+                            )?.copy(
+                                id = document.id,
+                                isRead = document.getBoolean("isRead") ?: false
+                            )
                         }
                         ?: emptyList()
 

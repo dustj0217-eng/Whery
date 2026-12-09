@@ -91,6 +91,8 @@ fun ChatRoomScreen(
 
 // 현재 로그인한 사용자
     val myId = chatViewModel.currentUserId
+    val canSend = input.isNotBlank() && !isSending &&
+            currentRoom != null && myId.isNotBlank()
 
 // 기존 UI 모델로 변환
     val messages = firebaseMessages
@@ -166,11 +168,7 @@ fun ChatRoomScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        Icons.Default.CheckCircle, contentDescription = null,
-                        tint = Color(0xFF3865FF), modifier = Modifier.size(12.dp)
-                    )
-                    Text("재학생 인증", fontSize = 11.sp, color = muted)
+                    Text("1:1 채팅", fontSize = 11.sp, color = muted)
                 }
             }
 
@@ -390,6 +388,15 @@ fun ChatRoomScreen(
         }
 
         HorizontalDivider(color = Color(0xFFECEEF1))
+        // 전송 / 조회 오류를 사용자에게 표시
+        errorMessage?.let { error ->
+            Text(
+                text = error,
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
         // 하단 입력창
         Row(
             modifier = Modifier
@@ -467,10 +474,7 @@ fun ChatRoomScreen(
                         )
                     }
                 },
-                enabled = input.isNotBlank() &&
-                        !isSending &&
-                        currentRoom != null &&
-                        myId.isNotBlank(),
+                enabled = canSend,
 
                 modifier = Modifier.size(48.dp)
             ) {
@@ -478,7 +482,7 @@ fun ChatRoomScreen(
                     Modifier
                         .size(36.dp)
                         .background(
-                            if (input.isNotBlank()) ink else Color(0xFFF0F1F3),
+                            if (canSend) ink else Color(0xFFF0F1F3),
                             RoundedCornerShape(8.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -486,7 +490,7 @@ fun ChatRoomScreen(
                     Icon(
                         Icons.Default.ArrowUpward,
                         contentDescription = "메시지 전송",
-                        tint = if (input.isNotBlank()) {
+                        tint = if (canSend) {
                             Color.White
                         } else {
                             Color(0xFF9A9FA8)
