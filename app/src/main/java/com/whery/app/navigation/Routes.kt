@@ -11,6 +11,8 @@ object Routes {
     const val NOTIFICATIONS = "notifications"
     const val MYPAGE = "mypage"
 
+    const val STUDENT_VERIFICATION = "studentVerification"
+
     fun post(type: String) = "post/$type"
     fun detail(postId: String) = "detail/$postId"
     fun chatRoom(chatId: String) = "chat/$chatId"

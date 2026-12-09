@@ -654,6 +654,26 @@ fun AppNavigation() {
                 } // FEATURE_AUTH: MemberGate 끝
             }
 
+            //재학생인증
+            composable(Routes.STUDENT_VERIFICATION) {
+
+                MemberGate(
+                    loginState,
+                    onLoginRequired = {
+                        redirectProtected(
+                            Routes.STUDENT_VERIFICATION,
+                            Routes.STUDENT_VERIFICATION
+                        )
+                    }
+                ) {
+                    VerificationScreen(
+                        onBack = {
+                            navController.popBackStack()
+                        }
+                    )
+                }
+            }
+
             // 마이
             composable(Routes.MYPAGE) {
                 // FEATURE_AUTH: 로그인 완료 후 실제 회원 데이터 연결.
@@ -669,7 +689,12 @@ fun AppNavigation() {
                             chatCount = chatRooms.size,
                             onChatClick = { navigateToTab(Routes.CHAT_LIST) },
                             onPostClick = { postId -> chatViewModel.clearError(); navController.navigate(Routes.detail(postId)) },
-                            onLogout = { logout() }
+                            onLogout = { logout() },
+                            onStudentVerificationClick = {
+                                navController.navigate(
+                                    Routes.STUDENT_VERIFICATION
+                                )
+                            }
                         )
                     }
                 }
@@ -677,6 +702,12 @@ fun AppNavigation() {
         }
     }
 }
+
+@Composable
+fun VerificationScreen(onBack: () -> Boolean) {
+    TODO("Not yet implemented")
+}
+
 
 // FEATURE_AUTH [NEW]: 인증 확인이 끝나기 전에 보호 화면을 구성하지 않음.
 @Composable
