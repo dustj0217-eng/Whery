@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.ViewModel
 import com.whery.app.ui.chat.ChatViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.whery.app.ui.verification.VerificationScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -701,11 +702,6 @@ fun AppNavigation() {
             }
         }
     }
-}
-
-@Composable
-fun VerificationScreen(onBack: () -> Boolean) {
-    TODO("Not yet implemented")
 }
 
 
