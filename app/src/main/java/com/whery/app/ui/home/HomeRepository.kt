@@ -29,7 +29,9 @@ enum class ItemCategory(
     CHARGE("충전기", "charge"),
     TUMBLER("텀블러", "tumbler"),
     BAG("가방", "bag"),
-    OTHER("+직접 추가", "other")
+    KEY("열쇠", "key"),
+    ELECTRONICS("전자기기", "electronics"),
+    OTHER("기타", "other")
 
 }
 
@@ -54,7 +56,8 @@ data class HomePost(
     val title: String,
     val locationName: String,
     val time: Long,
-    val thumbnailUrl: String? = null
+    val thumbnailUrl: String? = null,
+    val category: String = ""
 )
 
 interface HomeRepository {

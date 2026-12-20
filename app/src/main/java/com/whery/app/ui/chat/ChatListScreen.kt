@@ -1,5 +1,11 @@
 package com.whery.app.ui.chat
 
+import com.whery.app.ui.components.WheryEmpty
+import com.whery.app.ui.components.WheryChip
+import com.whery.app.data.repository.MemberRepository
+import com.whery.app.data.model.PublicMemberProfile
+import kotlinx.coroutines.CancellationException
+import com.whery.app.ui.theme.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,11 +48,12 @@ private data class ChatPreview(
 @Composable
 fun ChatListScreen(
     chatViewModel: ChatViewModel,
-    onChatClick: (String) -> Unit
+    onChatClick: (String) -> Unit,
+    onBrowse: (() -> Unit)? = null
 ) {
-    val ink = Color(0xFF17191D)
-    val muted = Color(0xFF707680)
-    val accent = Color(0xFF3865FF)
+    val ink = WheryInk
+    val muted = WheryMuted
+    val accent = WheryBlue
 
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -56,11 +63,20 @@ fun ChatListScreen(
     val rooms by chatViewModel.rooms.collectAsState()
 
 // ChatRoom을 기존 UI 모델인 ChatPreview로 변환
+    val profiles = remember(chatViewModel.currentUserId) { mutableStateMapOf<String, PublicMemberProfile>() }
+    val memberRepo = remember { MemberRepository() }
+    val ids = rooms.map { it.participantId }.filter { it.isNotBlank() }.distinct()
+    LaunchedEffect(ids, chatViewModel.currentUserId) {
+        ids.forEach { uid ->
+            try { memberRepo.getPublicProfile(uid)?.let { profiles[uid] = it } }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        }
+    }
     val chats = rooms.map { room ->
 
         ChatPreview(
             id = room.id,
-            name = room.participantName,
+            name = profiles[room.participantId]?.nickname?.takeIf { it.isNotBlank() } ?: room.participantName,
             item = room.post.title,
             message = room.lastMessagePreview.ifBlank {
                 "대화를 시작해 보세요."
@@ -129,7 +145,7 @@ fun ChatListScreen(
                     modifier = Modifier
                         .weight(1f)
                         .focusRequester(focusRequester)
-                        .border(1.dp, Color(0xFFE1E4E9), RoundedCornerShape(8.dp))
+                        .background(WherySoft, RoundedCornerShape(14.dp))
                         .padding(
                             horizontal = 14.dp,
                             vertical = 11.dp
@@ -169,54 +185,19 @@ fun ChatListScreen(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp)
-        ) {
-            listOf(false to "전체", true to "안 읽음").forEach { (unread, label) ->
-                val selected = unreadOnly == unread
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .selectable(selected = selected, role = Role.Tab) { unreadOnly = unread },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(label, fontSize = 14.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) ink else muted)
-                        if (unread) Text(chats.count { it.unread > 0 }.toString(),
-                            fontSize = 12.sp, color = accent)
-                    }
-                    if (selected) Box(Modifier.matchParentSize()) {
-                        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(ink))
-                    }
-                }
-            }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WheryChip("전체", !unreadOnly) { unreadOnly = false }
+            WheryChip("안 읽음 ${chats.count { it.unread > 0 }}", unreadOnly) { unreadOnly = true }
         }
-        HorizontalDivider(color = Color(0xFFECEEF1))
+        HorizontalDivider(color = WheryLine)
 
         if (filtered.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(
-                    Icons.Default.ChatBubbleOutline,
-                    contentDescription = null,
-                    tint = Color(0xFFB5BDC9),
-                    modifier = Modifier.size(36.dp)
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    when { query.isNotBlank() -> "검색 결과가 없습니다"; unreadOnly -> "읽지 않은 채팅이 없습니다"; else -> "채팅 내역이 없습니다" },
-                    fontSize = 14.sp,
-                    color = muted
-                )
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                WheryEmpty(
+                    title = when { query.isNotBlank() -> "검색 결과가 없어요"; unreadOnly -> "읽지 않은 채팅이 없어요"; else -> "아직 채팅이 없어요" },
+                    description = "찾고 있는 물건을 발견하면 작성자에게 연락해 보세요.", icon = Icons.Default.ChatBubbleOutline,
+                    action = if (query.isNotBlank() || unreadOnly) "조건 초기화" else if (onBrowse != null) "분실물 둘러보기" else null,
+                    onAction = { if (query.isNotBlank() || unreadOnly) { query = ""; unreadOnly = false } else onBrowse?.invoke() })
             }
         } else {
             LazyColumn(
@@ -230,10 +211,10 @@ fun ChatListScreen(
                         verticalAlignment = Alignment.Top
                     ) {
                         Box(
-                            modifier = Modifier.size(40.dp).background(Color(0xFFF0F1F3), CircleShape),
+                            modifier = Modifier.size(48.dp).background(WheryBlueSoft, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(chat.name.take(1), color = Color(0xFF505660),
+                            Text(chat.name.take(1), color = WheryBlue,
                                 fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         }
                         Spacer(Modifier.width(12.dp))
@@ -247,7 +228,7 @@ fun ChatListScreen(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(chat.type, fontSize = 12.sp,
-                                    color = if (chat.type == "분실") accent else Color(0xFF198D68))
+                                    color = if (chat.type == "분실") accent else WheryGreen)
                                 Text(" · ", color = muted, fontSize = 12.sp)
                                 Text(chat.item, modifier = Modifier.weight(1f), fontSize = 12.sp,
                                     color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -271,7 +252,7 @@ fun ChatListScreen(
 
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 72.dp, end = 20.dp),
-                        color = Color(0xFFECEEF1),
+                        color = WheryLine,
                         thickness = 0.5.dp
                     )
                 }

@@ -1,5 +1,12 @@
 package com.whery.app.ui.search
 
+import com.whery.app.ui.theme.*
+import com.whery.app.ui.components.WheryChip
+import com.whery.app.ui.components.WheryEmpty
+import android.app.DatePickerDialog
+import androidx.compose.ui.platform.LocalContext
+import java.util.Calendar
+import java.util.Locale
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -33,9 +40,9 @@ import com.whery.app.ui.home.ItemCategory
 import com.whery.app.ui.home.PlaceScope
 import com.whery.app.ui.post.PostViewModel
 
-private val SearchInk = Color(0xFF17191D)
-private val SearchGray = Color(0xFF707680)
-private val SearchLine = Color(0xFFE1E4E9)
+private val SearchInk = WheryInk
+private val SearchGray = WheryMuted
+private val SearchLine = WheryBorder
 
 enum class SearchSort(val label: String) {
     LATEST("최신순"),
@@ -50,6 +57,7 @@ data class SearchQuery(
     val sort: SearchSort = SearchSort.LATEST
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     onPostClick: (String) -> Unit,
@@ -60,6 +68,11 @@ fun SearchScreen(
     var category by rememberSaveable { mutableStateOf(ItemCategory.ALL) }
     var sort by rememberSaveable { mutableStateOf(SearchSort.LATEST) }
 
+    var typeFilter by rememberSaveable { mutableStateOf("ALL") }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    var recent by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var occurredDate by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
 
     // Firebase 게시물 조회
@@ -90,7 +103,7 @@ fun SearchScreen(
             category == ItemCategory.ALL ||
                     post.category == category.serverValue
 
-        placeMatch && categoryMatch
+        placeMatch && categoryMatch && (typeFilter == "ALL" || post.type.name == typeFilter) && (occurredDate.isBlank() || post.date == occurredDate)
     }
 
 // 최신순, 오래된순 정렬
@@ -112,8 +125,36 @@ fun SearchScreen(
             title = post.title,
             locationName = post.locationName,
             time = post.createdAt,
-            thumbnailUrl = post.imageUrls.firstOrNull()
+            thumbnailUrl = post.imageUrls.firstOrNull(),
+            category = post.category
         )
+    }
+
+    if (showFilters) ModalBottomSheet(onDismissRequest = { showFilters = false }, containerColor = WheryBackground) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("상세 필터", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = { place = PlaceScope.ALL; category = ItemCategory.ALL; occurredDate = "" }) { Text("초기화") }
+            }
+            Text("장소", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleSmall)
+            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(PlaceScope.entries.toList()) { option -> SearchChip(option.label, place == option) { place = option } }
+            }
+            Text("물품 종류", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleSmall)
+            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(ItemCategory.entries.toList()) { option -> SearchChip(option.label, category == option) { category = option } }
+            }
+            Text("분실·습득 날짜", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    val now = Calendar.getInstance()
+                    DatePickerDialog(context, { _, y, m, d -> occurredDate = String.format(Locale.KOREA, "%04d-%02d-%02d", y, m + 1, d) },
+                        now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).apply { datePicker.maxDate = System.currentTimeMillis() }.show()
+                }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(occurredDate.ifBlank { "날짜 선택 (전체)" }) }
+                if (occurredDate.isNotBlank()) TextButton(onClick = { occurredDate = "" }) { Text("전체") }
+            }
+            Button(onClick = { showFilters = false }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 54.dp), shape = RoundedCornerShape(12.dp)) { Text("검색 결과 ${posts.size}개 보기") }
+        }
     }
 
     LazyColumn(
@@ -121,15 +162,15 @@ fun SearchScreen(
             .fillMaxSize()
             .background(Color.White),
         contentPadding = PaddingValues(
-            top = 16.dp,
-            bottom = 24.dp
+            top = 12.dp,
+            bottom = 12.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         item(key = "title") {
             Text(
                 text = "검색",
-                modifier = Modifier.padding(horizontal = 20.dp),
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 10.dp),
                 fontSize = 24.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = SearchInk
@@ -140,53 +181,40 @@ fun SearchScreen(
             SearchInput(
                 keyword = keyword,
                 onKeywordChange = { keyword = it },
-                onSearch = { focusManager.clearFocus() },
-                modifier = Modifier.padding(horizontal = 20.dp)
+                onSearch = {
+                    if (keyword.isNotBlank()) recent = ArrayList((listOf(keyword.trim()) + recent.filter { it != keyword.trim() }).take(6))
+                    focusManager.clearFocus()
+                },
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 6.dp)
             )
         }
 
-        item(key = "places") {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(
-                    items = PlaceScope.entries.toList(),
-                    key = { it.name }
-                ) { option ->
-                    SearchChip(
-                        text = option.label,
-                        selected = place == option,
-                        onClick = { place = option }
-                    )
+        if (keyword.isBlank() && recent.isNotEmpty()) item(key = "recent") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("최근 검색", Modifier.weight(1f), color = SearchGray, fontSize = 13.sp)
+                    TextButton(onClick = { recent = arrayListOf() }) { Text("지우기") }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(recent.toList()) { value -> WheryChip(value, false) { keyword = value } }
                 }
             }
         }
-
-        item(key = "categories") {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(
-                    items = ItemCategory.entries.toList(),
-                    key = { it.name }
-                ) { option ->
-                    SearchChip(
-                        text = option.label,
-                        selected = category == option,
-                        onClick = { category = option }
-                    )
+        item(key = "types") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf("ALL" to "전체", "LOST" to "분실", "FOUND" to "습득").forEach { (value, label) ->
+                    WheryChip(label, typeFilter == value) { typeFilter = value }
                 }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { showFilters = !showFilters }) { Text(if (place != PlaceScope.ALL || category != ItemCategory.ALL || occurredDate.isNotBlank()) "필터 적용" else "필터") }
             }
         }
-
         item(key = "result_header") {
-            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = Color(0xFFECEEF1))
+            HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = WheryLine)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -248,18 +276,8 @@ fun SearchScreen(
 
             posts.isEmpty() -> {
                 item(key = "empty") {
-                    Text(
-                        text = "검색 결과가 없어요.",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                horizontal = 20.dp,
-                                vertical = 48.dp
-                            ),
-                        color = SearchGray,
-                        fontSize = 14.sp,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
+                    WheryEmpty("검색 결과가 없어요", "다른 검색어나 장소로 찾아보세요.", action = "검색 조건 초기화",
+                        onAction = { keyword = ""; place = PlaceScope.ALL; category = ItemCategory.ALL; typeFilter = "ALL"; sort = SearchSort.LATEST; occurredDate = "" })
                 }
             }
 
@@ -268,14 +286,7 @@ fun SearchScreen(
                     items = posts,
                     key = { "post:${it.id}" }
                 ) { post ->
-                    Box(
-                        modifier = Modifier.padding(horizontal = 20.dp)
-                    ) {
-                        HomePostCard(
-                            post = post,
-                            onClick = { onPostClick(post.id) }
-                        )
-                    }
+                    HomePostCard(post = post, onClick = { onPostClick(post.id) })
                 }
             }
         }
@@ -308,7 +319,7 @@ private fun SearchInput(
             )
         },
         singleLine = true,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(14.dp),
         textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
         trailingIcon = {
             if (keyword.isNotEmpty()) {
@@ -324,13 +335,13 @@ private fun SearchInput(
             onSearch = { onSearch() }
         ),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color.White,
-            focusedBorderColor = SearchInk,
-            unfocusedBorderColor = SearchLine,
+            focusedContainerColor = WherySoft,
+            unfocusedContainerColor = WherySoft,
+            focusedBorderColor = WheryBlue,
+            unfocusedBorderColor = WherySoft,
             focusedTextColor = SearchInk,
             unfocusedTextColor = SearchInk,
-            cursorColor = SearchInk
+            cursorColor = WheryBlue
         )
     )
 }
@@ -341,26 +352,7 @@ private fun SearchChip(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
-        selected = selected,
-        onClick = onClick,
-        shape = RoundedCornerShape(6.dp),
-        color = if (selected) SearchInk else Color.White,
-        border = BorderStroke(1.dp, if (selected) SearchInk else SearchLine),
-        contentColor = if (selected) Color.White else SearchGray
-    ) {
-        Box(
-            modifier = Modifier.heightIn(min = 36.dp).padding(horizontal = 12.dp, vertical = 7.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = text,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
-            )
-        }
-    }
+    WheryChip(text, selected, onClick)
 }
 
 @Composable

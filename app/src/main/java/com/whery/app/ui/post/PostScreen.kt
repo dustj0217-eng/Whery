@@ -1,5 +1,6 @@
 package com.whery.app.ui.post
 
+import com.whery.app.ui.theme.*
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.net.Uri
@@ -45,10 +46,10 @@ fun PostScreen(
     onSubmit: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val ink = Color(0xFF17191D)
-    val muted = Color(0xFF707680)
-    val blue = Color(0xFF3865FF)
-    val green = Color(0xFF198D68)
+    val ink = WheryInk
+    val muted = WheryMuted
+    val blue = WheryBlue
+    val green = WheryGreen
 
     val uiState by postViewModel.uiState.collectAsState()
     var submitAttempted by rememberSaveable { mutableStateOf(false) }
@@ -165,7 +166,7 @@ fun PostScreen(
         }
 
         HorizontalDivider(
-            color = Color(0xFFECEEF1),
+            color = WheryLine,
             thickness = 0.5.dp
         )
 
@@ -178,6 +179,8 @@ fun PostScreen(
 
             Spacer(Modifier.height(18.dp))
 
+            Text("* 필수 입력 · 사진과 태그는 선택이에요.", color = WheryMuted, fontSize = 13.sp)
+            Spacer(Modifier.height(16.dp))
             // 등록 유형
             Text(
                 "등록 유형",
@@ -192,7 +195,7 @@ fun PostScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .selectableGroup()
-                    .border(1.dp, Color(0xFFE1E4E9), RoundedCornerShape(8.dp))
+                    .border(1.dp, WheryBorder, RoundedCornerShape(12.dp))
                     .padding(3.dp)
             ) {
                 listOf(
@@ -204,8 +207,8 @@ fun PostScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (selected) ink else Color.Transparent)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) (if (option.first == "FOUND") green else blue) else Color.Transparent)
                             .selectable(
                                 selected = selected,
                                 role = Role.Tab,
@@ -242,7 +245,7 @@ fun PostScreen(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                "물품 종류",
+                "물품 종류 *",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = ink
@@ -281,7 +284,7 @@ fun PostScreen(
             Spacer(Modifier.height(18.dp))
 
             Text(
-                "제목",
+                "물건 이름 *",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = ink
@@ -291,7 +294,7 @@ fun PostScreen(
 
             PostInput(
                 value = title,
-                onValueChange = { title = it },
+                onValueChange = { title = it.take(100) },
                 placeholder = if (isFound) {
                     "예: 에어팟을 주웠어요"
                 } else {
@@ -305,13 +308,13 @@ fun PostScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            HorizontalDivider(color = Color(0xFFECEEF1))
+            HorizontalDivider(color = WheryLine)
 
             Spacer(Modifier.height(20.dp))
 
             // 날짜 및 시간
             Text(
-                if (isFound) "습득 날짜와 시간" else "분실 날짜와 시간",
+                if (isFound) "습득 날짜와 시간 *" else "분실 날짜와 시간 *",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = ink
@@ -327,8 +330,8 @@ fun PostScreen(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, Color(0xFFE1E4E9), RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, WheryBorder, RoundedCornerShape(12.dp))
                         .clickable {
                             val calendar = Calendar.getInstance()
 
@@ -362,8 +365,8 @@ fun PostScreen(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, Color(0xFFE1E4E9), RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, WheryBorder, RoundedCornerShape(12.dp))
                         .clickable {
                             val calendar = Calendar.getInstance()
 
@@ -401,13 +404,13 @@ fun PostScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            HorizontalDivider(color = Color(0xFFECEEF1))
+            HorizontalDivider(color = WheryLine)
 
             Spacer(Modifier.height(20.dp))
 
             // 장소
             Text(
-                if (isFound) "습득 장소" else "분실 장소",
+                if (isFound) "습득 장소 *" else "분실 장소 *",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = ink
@@ -485,13 +488,13 @@ fun PostScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            HorizontalDivider(color = Color(0xFFECEEF1))
+            HorizontalDivider(color = WheryLine)
 
             Spacer(Modifier.height(20.dp))
 
             // 상세 특징
             Text(
-                "물건의 특징",
+                "물건의 특징 *",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = ink
@@ -514,7 +517,7 @@ fun PostScreen(
 
             PostInput(
                 description,
-                { description = it },
+                { description = it.take(3000) },
                 "물건의 특징을 입력해 주세요",
                 lines = 4
             )
@@ -601,13 +604,13 @@ fun PostScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            HorizontalDivider(color = Color(0xFFECEEF1))
+            HorizontalDivider(color = WheryLine)
 
             Spacer(Modifier.height(20.dp))
 
             // 사진
             Text(
-                "사진 첨부",
+                "사진 첨부 (선택)",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = ink
@@ -709,12 +712,12 @@ fun PostScreen(
             if (isFound) {
                 Spacer(Modifier.height(24.dp))
 
-                HorizontalDivider(color = Color(0xFFECEEF1))
+                HorizontalDivider(color = WheryLine)
 
                 Spacer(Modifier.height(20.dp))
 
                 Text(
-                    "현재 보관 상태",
+                    "현재 보관 상태 *",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = ink
@@ -735,7 +738,7 @@ fun PostScreen(
                             .clickable {
                                 storageType = option.first
                             }
-                            .heightIn(min = 50.dp),
+                            .heightIn(min = 54.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
@@ -809,7 +812,7 @@ fun PostScreen(
         uiState.errorMessage?.let { message ->
             Text(
                 text = message,
-                color = Color.Red,
+                color = WheryError,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(16.dp)
             )
@@ -823,7 +826,7 @@ fun PostScreen(
         // 하단 등록 버튼
         HorizontalDivider(
             thickness = 0.5.dp,
-            color = Color(0xFFECEEF1)
+            color = WheryLine
         )
 
         Box(
@@ -880,10 +883,10 @@ fun PostScreen(
                 enabled = !uiState.isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 50.dp),
-                shape = RoundedCornerShape(10.dp),
+                    .heightIn(min = 54.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = ink,
+                    containerColor = if (isFound) green else blue,
                     disabledContainerColor = Color(0xFFE8EAEE),
                     disabledContentColor = Color(0xFFA6ACB6)
                 )
@@ -919,13 +922,13 @@ private fun PostInput(
             .defaultMinSize(
                 minHeight = if (lines == 1) 48.dp else 100.dp
             )
-            .border(1.dp, Color(0xFFE1E4E9), RoundedCornerShape(8.dp))
+            .border(1.dp, WheryBorder, RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 12.dp),
-        cursorBrush = SolidColor(Color(0xFF3865FF)),
+        cursorBrush = SolidColor(WheryBlue),
         textStyle = TextStyle(
             fontSize = 14.sp,
             lineHeight = 20.sp,
-            color = Color(0xFF17191D)
+            color = WheryInk
         ),
         singleLine = lines == 1,
         minLines = lines,
@@ -940,7 +943,7 @@ private fun PostInput(
                         placeholder,
                         fontSize = 13.sp,
                         lineHeight = 20.sp,
-                        color = Color(0xFF707680)
+                        color = WheryMuted
                     )
                 }
                 innerTextField()
@@ -965,9 +968,9 @@ private fun PostChoice(
     ) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (selected) Color(0xFF17191D) else Color.White)
-                .border(1.dp, if (selected) Color(0xFF17191D) else Color(0xFFE1E4E9), RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (selected) WheryBlue else WherySoft)
+                .border(1.dp, if (selected) WheryBlue else WherySoft, RoundedCornerShape(10.dp))
                 .padding(horizontal = 12.dp, vertical = 9.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -975,7 +978,7 @@ private fun PostChoice(
                 text = text,
                 fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                color = if (selected) Color.White else Color(0xFF505660)
+                color = if (selected) Color.White else WherySecondary
             )
         }
     }
